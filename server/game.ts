@@ -1,9 +1,9 @@
 import { randomBytes } from 'node:crypto';
 import { verifyMessage, getAddress, isAddress, type Address, type Hex } from 'viem';
 import type { Command, Result } from '../shared.js';
-import { width, shieldMeters, count, capacity, answerLimit, emptyBag } from '../shared.js';
+import { width, shieldMeters, bitkubOre, count, capacity, answerLimit, emptyBag } from '../shared.js';
 import { correctAnswer, drawMineral, solution } from './quiz.js';
-import { dig, expedition, visible, requireRule, type Run } from './mine.js';
+import { collect, dig, expedition, visible, requireRule, type Run } from './mine.js';
 import { makeChain, type Voucher } from './chain.js';
 export type Player = {
   run: Run;
@@ -85,7 +85,9 @@ export async function act(
     }
     run.seq++;
   } else if (action === 'dig') {
+    const before = run.bag[bitkubOre];
     dig(run, cmd.dir!, now);
+    if (run.bag[bitkubOre] > before) extra.minedBitkub = run.bag[bitkubOre] - before;
     player.best = Math.max(player.best, run.depth);
   } else if (action === 'answer') {
     const quiz = run.quiz;
@@ -113,7 +115,7 @@ export async function act(
     requireRule(run.result === 'mining' && run.quiz?.phase === 'draw', 'Answer correctly to draw.');
     requireRule(count(run.bag) < capacity(run.gear), 'Backpack full.');
     const mineral = drawMineral();
-    run.bag[mineral]++;
+    collect(run, mineral);
     delete run.quiz;
     run.seq++;
     extra.drawn = mineral;

@@ -9,7 +9,11 @@ import { request, sound } from './client';
 import { MineScene } from './Mine';
 import { HiddenBlock } from './HiddenBlock';
 import { Panels, tabs, short, Icon, Loot, type Panel } from './Panels';
-import { count, items, capacity, region, zones, type Dir, type Result, type Command } from '../shared';
+import { bitkubOre, count, items, capacity, region, zones, type Dir, type Result, type Command } from '../shared';
+
+function showingBlock(view?: Result) {
+  return !!view?.mine.quiz || view?.drawn !== undefined || !!view?.minedBitkub;
+}
 
 const actions: Record<string, string> = {
   survey: 'Solana vein located',
@@ -56,7 +60,7 @@ function App() {
   }
   function update(data: Result, keep = false) {
     if (keep && current.current?.wallet === data.wallet) data.economy = current.current?.economy;
-    if (data.mine.quiz || data.drawn !== undefined) {
+    if (showingBlock(data)) {
       stop();
       queuedReturn.current = false;
       setPanel('Mine');
@@ -65,7 +69,7 @@ function App() {
     setView(data);
   }
   function inQuiz() {
-    return !!current.current?.mine.quiz || current.current?.drawn !== undefined;
+    return showingBlock(current.current);
   }
   function move(dir: Dir | null) {
     if (inQuiz()) return;
@@ -104,15 +108,21 @@ function App() {
         setPage(cmd.page);
         pageRef.current = cmd.page;
       }
+      // Honor a return already tapped during the final swing.
+      if (queuedReturn.current) delete data.minedBitkub;
       update(data, digging || quizAction || cmd.action === 'survey' || cmd.action === 'shield');
       if (digging && data.mine.quiz) setMessage('');
-      if (!muted && data.drawn !== undefined) sound(data.drawn >= 3 ? 1190 : 870, 0.28);
+      const legendary = data.minedBitkub || data.drawn === bitkubOre;
+      if (legendary) {
+        setMessage('');
+        if (!muted) [660, 988, 1320, 1976].forEach((note, i) => sound(note, 0.32, i * 0.09));
+      } else if (!muted && data.drawn !== undefined) sound(data.drawn >= 3 ? 1190 : 870, 0.28);
       if (digging) {
         nextDig.current = performance.now() + data.mine.delay;
         if (data.mine.depth === 3 && before?.mine.depth === 2 && (before?.best ?? 0) < 3)
           alert('Return before you overheat. The safe depth changes each run.');
         const gain = data.mine.bag.findIndex((v, i) => v > (before?.mine.bag[i] || 0));
-        if (!muted) sound(data.mine.result === 'overheated' ? 75 : gain >= 0 ? 540 + gain * 75 : 170);
+        if (!muted && !legendary) sound(data.mine.result === 'overheated' ? 75 : gain >= 0 ? 540 + gain * 75 : 170);
       } else {
         if (data.hash) setHash(data.hash);
         if (cmd.action === 'logout') setHash('');
@@ -229,7 +239,7 @@ function App() {
   const { mine: m, wallet, pending } = view;
   const active = m.result === 'mining',
     escaped = m.result === 'escaped';
-  const quizOpen = !!m.quiz || view.drawn !== undefined;
+  const quizOpen = showingBlock(view);
   const size = count(m.bag),
     max = capacity(m.gear);
   const local = view.network === 'Local EVM';
@@ -241,7 +251,9 @@ function App() {
         .slice(m.depth - m.top + 1)
         .flatMap((row, k) => row.map((id, x) => ({ id, x, below: k + 1 })))
         .filter((target) => target.id >= 2)
-        .sort((a, b) => b.id - a.id || a.below - b.below || Math.abs(a.x - m.x) - Math.abs(b.x - m.x))[0]
+        .sort((a, b) =>
+          Number(b.id === bitkubOre) - Number(a.id === bitkubOre) ||
+          b.id - a.id || a.below - b.below || Math.abs(a.x - m.x) - Math.abs(b.x - m.x))[0]
     : undefined;
   return (
     <main>
@@ -419,10 +431,11 @@ function App() {
           quiz={m.quiz}
           depth={m.depth}
           drawn={view.drawn}
+          minedBitkub={view.minedBitkub}
           error={message}
           busy={busy}
           act={act}
-          resume={() => update({ ...view, drawn: undefined })}
+          resume={() => update({ ...view, drawn: undefined, minedBitkub: undefined })}
         />
       )}
       {!quizOpen && (message || busy) && (

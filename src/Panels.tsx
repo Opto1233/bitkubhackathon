@@ -2,6 +2,9 @@ import { useState } from 'react';
 import { icon } from './art';
 import {
   solanaClock, kubUsdt, shieldMeters,
+  bitkubChance,
+  bitkubHeatBonus,
+  bitkubOre,
   items,
   colors,
   equipment,
@@ -111,6 +114,18 @@ export function Panels({ tab, view, act, open, page, flip, hash }: PanelProps) {
             Some dirt hides a quiz. Questions get harder in deeper zones. Try a short answer. A small
             typo is fine. Hints get easier after each miss. Get it right in four tries to draw a mineral.
             After four misses, you’ll see the answer and can keep mining.
+          </p>
+        </section>
+        <section className="legendary-guide">
+          <Icon name={'item' + bitkubOre} size={48} />
+          <h3>{items[bitkubOre]} · Legendary</h3>
+          <p>
+            Look for the green symbol from 41 m down. It’s twice as likely in the Abyss.
+            Each quiz draw also gives you a {bitkubChance}% chance.
+          </p>
+          <p>
+            Each find adds {bitkubHeatBonus} m to this run’s heat limit. Bring it home to trade
+            or upgrade your heat suit to level 7 and beyond.
           </p>
         </section>
         <div className="loot">

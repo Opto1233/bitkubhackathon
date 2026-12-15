@@ -371,6 +371,17 @@ section {
 section p:last-child {
   margin-bottom: 0;
 }
+.legendary-guide {
+  background: #0d2731;
+  border-color: #287a62;
+}
+.legendary-guide img {
+  float: right;
+  margin: 0 0 4px 8px;
+}
+.legendary-guide h3 {
+  color: #47ffa6;
+}
 article button {
   font-size: 16px;
   margin: 4px 4px 4px 0;

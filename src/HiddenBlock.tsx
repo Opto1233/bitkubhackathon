@@ -1,7 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   answerLimit,
+  bitkubChance,
+  bitkubHeatBonus,
+  bitkubOre,
   colors,
+  commonChance,
   items,
   quizAttempts,
   quizLevels,
@@ -17,13 +21,14 @@ type Props = {
   quiz?: Quiz;
   depth: number;
   drawn?: number;
+  minedBitkub?: number;
   busy: boolean;
   error: string;
   act: (command: Command) => void;
   resume: () => void;
 };
 
-export function HiddenBlock({ quiz, depth, drawn, busy, error, act, resume }: Props) {
+export function HiddenBlock({ quiz, depth, drawn, minedBitkub, busy, error, act, resume }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const primary = useRef<HTMLButtonElement>(null);
@@ -31,10 +36,11 @@ export function HiddenBlock({ quiz, depth, drawn, busy, error, act, resume }: Pr
   const asking = quiz?.phase === 'answer';
   const retries = quiz && quiz.remaining < quizAttempts;
   const review = quiz?.phase === 'review';
+  const legendary = minedBitkub ?? (drawn === bitkubOre ? 1 : 0);
   function continueMining() {
     if (busy) return;
     if (review) act({ action: 'dismissReview' });
-    else if (drawn !== undefined) resume();
+    else if (drawn !== undefined || legendary) resume();
   }
 
   useEffect(() => {
@@ -51,7 +57,7 @@ export function HiddenBlock({ quiz, depth, drawn, busy, error, act, resume }: Pr
 
   return (
     <dialog
-      className="quiz"
+      className={legendary ? 'quiz legendary' : 'quiz'}
       aria-labelledby="quiz-title"
       ref={dialog}
       onKeyDown={(event) => {
@@ -63,7 +69,23 @@ export function HiddenBlock({ quiz, depth, drawn, busy, error, act, resume }: Pr
         continueMining();
       }}
     >
-      {review ? (
+      {legendary ? (
+        <div className="quiz-draw">
+          <h2 id="quiz-title">Legendary find!</h2>
+          <div className="drawn-item">
+            <Icon name={'item' + bitkubOre} size={96} />
+            <strong>+{legendary} {items[bitkubOre]}</strong>
+          </div>
+          <p className="heat-bonus">+{legendary * bitkubHeatBonus} m of heat resistance this run</p>
+          <p>Return now to keep your ore, or risk it and dig deeper.</p>
+          <button className="gold" disabled={busy} onClick={() => act({ action: 'return' })}>
+            Return to surface
+          </button>
+          <button className="continue" ref={primary} disabled={busy} onClick={continueMining}>
+            Keep mining
+          </button>
+        </div>
+      ) : review ? (
         <div className="quiz-review" role="status">
           <h2 id="quiz-title">Out of tries</h2>
           <p className="question">{quiz.prompt}</p>
@@ -147,7 +169,8 @@ export function HiddenBlock({ quiz, depth, drawn, busy, error, act, resume }: Pr
           </div>
           <p>One draw earned</p>
           <p>
-            {100 - rareChance}% common · {rareChance}% rare
+            {commonChance}% common · {rareChance}% rare
+            <strong className="legendary-odds">{bitkubChance}% legendary · {items[bitkubOre]}</strong>
           </p>
           <button className="gold" ref={primary} disabled={busy} onClick={() => act({ action: 'draw' })}>
             {busy ? 'Drawing…' : 'Draw mineral'}

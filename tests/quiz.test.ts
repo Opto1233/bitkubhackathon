@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import { makeChain } from '../server/chain';
 import { act, finish, newPlayer, type Player } from '../server/game';
 import { dig, visible } from '../server/mine';
-import { correctAnswer, questions, newQuiz, visibleQuiz } from '../server/quiz';
-import { count, capacity, type Command } from '../shared';
+import { correctAnswer, drawMineral, questions, newQuiz, visibleQuiz } from '../server/quiz';
+import { bitkubOre, count, capacity, type Command } from '../shared';
 import { hints, originalPools, questionPools, topics } from '../server/questions';
 
 function atDirt() {
@@ -15,6 +15,16 @@ function atDirt() {
 }
 
 const chain = makeChain();
+test('Bitkub Ore has the lowest draw odds and the other tiers share the remaining rolls', () => {
+  const tiers = [0, 0, 0];
+  for (let roll = 0; roll < 1000; roll++) {
+    const id = drawMineral(roll);
+    assert.ok(id >= 0 && id <= bitkubOre);
+    tiers[id === bitkubOre ? 2 : id >= 3 ? 1 : 0]++;
+  }
+  assert.deepEqual(tiers, [800, 195, 5]);
+});
+
 function send(player: Player, command: Command) {
   return act(player, 'guest', { id: player.run.id, seq: player.run.seq, ...command }, chain);
 }

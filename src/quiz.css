@@ -150,6 +150,35 @@
 .quiz-draw {
   text-align: center;
 }
+.quiz.legendary {
+  border-color: #52e4ac;
+  background: linear-gradient(#103f40, #112739 65%, #151f35);
+}
+.legendary h2 {
+  color: #fff4c7;
+  text-shadow: 0 3px #925423, 2px 4px #061b27;
+}
+.legendary .drawn-item,
+.legendary-odds {
+  color: #47ffa6;
+}
+.legendary-odds {
+  display: block;
+  margin-top: 3px;
+}
+.legendary .drawn-item img {
+  filter: drop-shadow(0 0 12px #00ec955c);
+  margin-bottom: 6px;
+}
+.legendary .heat-bonus {
+  color: #b4ffde;
+  font-weight: 700;
+}
+.legendary .continue {
+  width: 100%;
+  margin-top: 10px;
+  min-height: 44px;
+}
 .mineral-line,
 .drawn-item {
   justify-content: center;

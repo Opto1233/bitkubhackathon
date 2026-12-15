@@ -1,10 +1,13 @@
+// Keep the former Starcore slot in existing bags, market offers and Solidity recipes.
+export const bitkubOre = 5;
+export const bitkubHeatBonus = 10;
 export const items = [
   'Stone',
   'Copper',
   'Iron',
   'Crystal',
   'Obsidian',
-  'Starcore',
+  'Bitkub Ore',
   'Drill head',
   'Coil',
   'Prism lens',
@@ -15,7 +18,7 @@ export const colors = [
   '#edf6ff',
   '#40ebed',
   '#ae8afb',
-  '#ffd452',
+  '#47ffa6',
   '#ff7072',
   '#f7bf76',
   '#92f3bc',
@@ -68,7 +71,7 @@ export function recipe(id: number, level: number): number[][] {
         [2, 2 * n],
         ...(level >= 2 ? [[3, n]] : []),
         ...(level >= 4 ? [[4, n]] : []),
-        ...(level >= 6 ? [[5, 1]] : []),
+        ...(level >= 6 ? [[bitkubOre, 1]] : []),
       ];
     case 2:
       return [
@@ -99,7 +102,9 @@ export function recipe(id: number, level: number): number[][] {
 export type Dir = 'left' | 'right' | 'down';
 export type Cell = number; // -2 cleared, -1 ordinary dirt, otherwise item id
 export const quizAttempts = 4;
-export const rareChance = 20;
+export const commonChance = 80;
+export const bitkubChance = 0.5;
+export const rareChance = 100 - commonChance - bitkubChance;
 export const answerLimit = 80;
 export const quizLevels = ['Easy', 'Medium', 'Hard', 'Expert', 'Master'] as const;
 export type Quiz = { prompt: string; remaining: number } & (
@@ -184,6 +189,7 @@ export type Command = {
 };
 export type Result = View & {
   drawn?: number;
+  minedBitkub?: number;
   challenge?: string;
   tx?: { to: string; data: string; from: string };
 };

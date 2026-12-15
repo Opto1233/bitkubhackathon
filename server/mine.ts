@@ -1,5 +1,7 @@
 import { randomBytes, randomUUID, randomInt, createHmac } from 'node:crypto';
-import { type Dir, type Mine, width, capacity, count, emptyBag, region } from '../shared.js';
+import {
+  type Dir, type Mine, width, capacity, count, emptyBag, region, bitkubOre, bitkubHeatBonus,
+} from '../shared.js';
 
 import { newQuiz, visibleQuiz, type QuizHistory } from './quiz.js';
 
@@ -43,7 +45,7 @@ const seams = [
   [0, 1, 1, 2, 2, 2],
   [1, 2, 2, 3, 3],
   [2, 3, 3, 4, 4],
-  [3, 4, 4, 5, 5],
+  [3, 3, 4, 4, 4],
 ];
 function layer(run: Run, y: number) {
   const data = createHmac('sha256', run.secret).update(String(y)).digest();
@@ -57,7 +59,15 @@ function layer(run: Run, y: number) {
       roll < 105 + zone * 10 + Math.min(25, abyssBonus * 3) ? choices[roll % choices.length] : -1;
     if (zone >= 2 && roll >= 256 - 2 * (zone - 1) - Math.min(12, abyssBonus))
       value = 6 + ((x + data[22]) % 3);
-    if (x > 0 && roll >= 155 && roll < 193 && row[x - 1] >= 0 && row[x - 1] < 6) value = row[x - 1];
+    // Each column gets two extra, independent bits from unused bytes of the row digest.
+    // A zero byte plus two zero bits is 1/1024. In the Abyss only one zero bit is needed.
+    if (zone >= 2 && roll === 0) {
+      const bits = (data[23 + Math.floor(x / 4)] >> (2 * (x % 4))) & 3;
+      if (bits < (zone === 4 ? 2 : 1)) value = bitkubOre;
+    }
+    // Only ordinary minerals spread sideways. A legendary find is a single block.
+    if (x > 0 && roll >= 155 && roll < 193 && row[x - 1] >= 0 && row[x - 1] < bitkubOre)
+      value = row[x - 1];
     if (y === 1 && x === 8) value = 1;
     if (y === 2 && x === 8) value = 0;
     if (y === 3 && x === 8) value = 1;
@@ -94,6 +104,10 @@ export function visible(run: Run): Mine {
     delay: Math.max(0, run.last - Date.now()),
   };
 }
+export function collect(run: Run, item: number) {
+  run.bag[item]++;
+  if (item === bitkubOre) run.limit += bitkubHeatBonus;
+}
 export function dig(run: Run, dir: Dir, now: number) {
   requireRule(run.result === 'mining', 'This run has ended.');
   requireRule(!run.quiz, 'Finish the hidden block first.');
@@ -118,7 +132,7 @@ export function dig(run: Run, dir: Dir, now: number) {
   run.last = now + (item === -2 ? 125 : delay(run));
   if (item !== -2) {
     run.cleared.push(depth * width + x);
-    if (item >= 0) run.bag[item]++;
+    if (item >= 0) collect(run, item);
     // Only newly broken plain dirt counts. Keep the six-block starter route predictable.
     if (item === -1 && depth > 6 && count(run.bag) < capacity(run.gear)) {
       run.dirtUntilQuiz ??= randomInt(1, 4);
@@ -132,7 +146,7 @@ export function dig(run: Run, dir: Dir, now: number) {
     if (run.gear[4] && !run.quiz) {
       for (const adj of [x - 1, x + 1]) {
         if (row[adj] >= 0 && count(run.bag) < capacity(run.gear)) {
-          run.bag[row[adj]]++;
+          collect(run, row[adj]);
           run.cleared.push(depth * width + adj);
         }
       }

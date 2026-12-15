@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { newPlayer, act, finish } from '../server/game';
 import { visible, dig, expedition, heatLimit } from '../server/mine';
 import { makeChain } from '../server/chain';
-import { count, emptyBag } from '../shared';
+import { bitkubOre, count, emptyBag, recipe } from '../shared';
 
 test('only public terrain reaches the browser and reloading preserves the run', async () => {
   const player = newPlayer();
@@ -88,4 +88,72 @@ test('a forged pickaxe shortens time between swings and a full backpack does not
   base.bag[1] = 90;
   assert.throws(() => dig(base, 'down', 1000), /full/);
   assert.equal(base.depth, 1);
+});
+
+test('Bitkub Ore respects depth, the extra Abyss roll and single-block seams', () => {
+  // Each fixed seed rolls a zero at x=8. The last two have just one extra zero bit.
+  function row(secret: string, depth: number) {
+    const run = { ...expedition(), secret, depth };
+    const view = visible(run);
+    return view.rows[depth - view.top];
+  }
+  assert.notEqual(row('ore1789', 40)[8], bitkubOre);
+  const seam = row('ore9231', 41);
+  assert.equal(seam[8], bitkubOre);
+  assert.notEqual(seam[9], bitkubOre);
+  assert.notEqual(row('ore1645', 100)[8], bitkubOre);
+  assert.equal(row('ore5013', 101)[8], bitkubOre);
+  assert.deepEqual(recipe(1, 6).at(-1), [bitkubOre, 1]);
+});
+
+test('mining or magnet collection adds 10 m once and banking preserves the material', async () => {
+  for (const magnet of [0, 1]) {
+    const player = newPlayer();
+    const run = player.run;
+    Object.assign(run, { depth: 40, x: 8 - magnet, secret: 'ore1630', limit: 42 });
+    run.gear[4] = magnet;
+    const result = await act(player, 'miner', { action: 'dig', dir: 'down', id: run.id, seq: 0 }, makeChain());
+    assert.equal(result.minedBitkub, 1);
+    assert.equal(run.bag[bitkubOre], 1);
+    assert.equal(run.limit, 52);
+    assert.ok(!('limit' in result.mine));
+    const saved = JSON.parse(JSON.stringify(player));
+    dig(saved.run, 'right', run.last + 1000);
+    dig(saved.run, 'left', run.last + 2000);
+    assert.equal(saved.run.limit, 52);
+    assert.equal(saved.run.bag[bitkubOre], 1);
+    dig(saved.run, 'down', run.last + 3000);
+    assert.equal(saved.run.result, 'mining');
+    finish(saved);
+    assert.equal(saved.pending[bitkubOre], 1);
+  }
+});
+
+test('a fatal swing cannot rescue the miner by awarding Bitkub Ore', () => {
+  const run = { ...expedition(), depth: 40, secret: 'ore1630', limit: 41 };
+  dig(run, 'down', 1000);
+  assert.equal(run.result, 'overheated');
+  assert.equal(run.bag[bitkubOre], 0);
+  assert.equal(run.limit, 41);
+});
+
+test('a surveyed iron seam preserves Bitkub Ore and its bonus stacks with the shield', async () => {
+  const player = newPlayer();
+  const run = player.run;
+  Object.assign(run, { depth: 37, secret: 'ore9231', limit: 40, dirtUntilQuiz: 5 });
+  player.wallet = '0x1111111111111111111111111111111111111111';
+  const chain = {
+    ...makeChain(),
+    info: { network: 'KUB Mainnet' as const, chainId: 96 },
+    readSlot: async () => 8,
+    holdsUsdt: async () => true,
+  };
+  const { mine } = await act(player, 'miner', { action: 'survey', id: run.id, seq: 0 }, chain);
+  assert.deepEqual(mine.vein, { slot: 8, depth: 41, x: 8 });
+  assert.equal(mine.rows[41 - mine.top][8], bitkubOre);
+  await act(player, 'miner', { action: 'shield', id: run.id, seq: run.seq }, chain);
+  assert.equal(run.limit, 45);
+  for (let i = 1; i <= 4; i++) dig(run, 'down', i * 1000);
+  assert.equal(run.bag[bitkubOre], 1);
+  assert.equal(run.limit, 55);
 });

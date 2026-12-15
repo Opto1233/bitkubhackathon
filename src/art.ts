@@ -1,4 +1,4 @@
-import { colors } from '../shared';
+import { bitkubOre, colors } from '../shared';
 type Brush = CanvasRenderingContext2D;
 const ink = '#19172b';
 function box(c: Brush, x: number, y: number, w: number, h: number, color: string) {
@@ -170,10 +170,10 @@ export function icon(name: string) {
   const existing = cache.get(name);
   if (existing) return existing;
   const el = document.createElement('canvas');
-  el.width = 16;
-  el.height = 16;
+  const size = name === 'item' + bitkubOre ? 32 : 16;
+  el.width = el.height = size;
   const ctx = el.getContext('2d')!;
-  if (name.startsWith('item')) ore(ctx, 8, 8, Number(name.slice(4)));
+  if (name.startsWith('item')) ore(ctx, size / 2, size / 2, Number(name.slice(4)));
   else {
     const rows = icons[name] || icons.mine;
     stamp(ctx, rows, palette, Math.floor((16 - rows[0].length) / 2), Math.floor((16 - rows.length) / 2));
@@ -224,7 +224,49 @@ export function miner(c: Brush, x: number, y: number, facing: number, swing: num
   box(c, 3, -7, 4, 3, palette.f);
   c.restore();
 }
+// A cut emerald with the two opposing halves of the Bitkub mark on its face.
+// The same pixel sprite is used on the mine wall and in the inventory.
+const bitkubHalf = [
+  '.......g.....',
+  '......ggg....',
+  '.....ggggg...',
+  '....ggg.ggg..',
+  '...ggg...ggg.',
+  '..ggg.....ggg',
+  '.ggg..ggg....',
+  'ggg..ggggg...',
+  'ggg..ggggg...',
+  '.ggg..ggg....',
+  '..ggg........',
+  '...ggg.......',
+  '....ggg......',
+  '.....ggg.....',
+  '......gg.....',
+  '.......g.....',
+];
+function bitkubGem(c: Brush, x: number, y: number) {
+  c.save();
+  c.translate(x, y);
+  for (let j = -15; j < 15; j++) {
+    const inset = Math.max(0, Math.abs(j + 0.5) - 6.5);
+    const left = -16 + inset;
+    box(c, left, j, -2 * left, 1, '#071522');
+    if (Math.abs(j + 0.5) > 13) continue;
+    box(c, left + 1, j, -2 * left - 2, 1, j < -8 ? '#89ffcd' : '#008a69');
+    box(c, left + 2, j, -2 * left - 4, 1, j < 0 ? '#00c386' : '#005947');
+    if (Math.abs(j + 0.5) < 10) box(c, left + 3, j, -2 * left - 6, 1, '#062a2c');
+  }
+  for (let side = 0; side < 2; side++) {
+    stamp(c, bitkubHalf, { g: '#27ff91' }, -12, -8);
+    c.rotate(Math.PI);
+  }
+  box(c, -7, -13, 5, 1, '#effff9');
+  box(c, -10, -10, 2, 2, '#effff9');
+  box(c, 5, 10, 3, 1, '#00d595');
+  c.restore();
+}
 export function ore(c: Brush, x: number, y: number, id: number) {
+  if (id === bitkubOre) return bitkubGem(c, x, y);
   const fill = colors[id] || '#e79352';
   const dark = [
     '#566683',
@@ -232,7 +274,7 @@ export function ore(c: Brush, x: number, y: number, id: number) {
     '#8592ba',
     '#0b8b9b',
     '#53329c',
-    '#ec7921',
+    '#005947',
     '#9b2731',
     '#ad6430',
     '#429889',
@@ -500,6 +542,8 @@ const dirt = [
   ['#190e25', '#2d173d', '#482554', '#582c64', '#733275', '#954b81'],
 ];
 export function tile(c: Brush, z: number, id: number, seed: number, grass: boolean) {
+  // The luminous gem is a transparent overlay, drawn separately from the stone.
+  if (id === bitkubOre) return ore(c, 16, 16, id);
   const r = random(seed * 3459 + 532);
   const k = dirt[z],
     tone = r() > 0.5 ? 2 : 3;

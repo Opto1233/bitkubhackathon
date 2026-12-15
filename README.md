@@ -18,7 +18,13 @@ Keep prompts stable because saves reference them. The original questions live in
 
 After four misses, the game shows the correct answer until you choose **Keep mining**. Attempts, earned draws and answer reviews survive a refresh.
 
-A correct answer earns one draw. There is an 80% chance of stone, copper or iron and a 20% chance of crystal, obsidian or starcore. The mineral goes in your backpack. Return to the surface to keep it. Four misses leave your haul unchanged.
+A correct answer earns one draw. The odds are 80% for stone, copper or iron, 19.5% for crystal or obsidian and 0.5% for legendary Bitkub Ore. The mineral goes in your backpack. Return to the surface to keep it. Four misses leave your haul unchanged.
+
+### Bitkub Ore
+
+Look for the green Bitkub mark from 41 m down. Each block has a 1 in 1,024 chance at 41–100 m and a 1 in 512 chance in the Abyss from 101 m. This ore never spreads into adjacent seams. The scanner prioritizes it over equipment parts.
+
+Each ore you mine, collect with the magnet or draw adds 10 m to your current expedition’s hidden heat limit. Return safely to trade it or craft heat suit upgrades from level 7 onward. Bitkub Ore is an in-game material and carries no KUB payout. It uses the former Starcore item ID 5 to preserve existing balances, vouchers and offers.
 
 ### Play on a phone
 

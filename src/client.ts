@@ -60,21 +60,22 @@ export async function request(command: Command, previous?: Result): Promise<Resu
 }
 
 let audio: AudioContext | undefined;
-export function sound(pitch: number, duration = 0.09) {
+export function sound(pitch: number, duration = 0.09, delay = 0) {
   try {
     audio ??= new AudioContext();
     if (audio.state === 'suspended') void audio.resume();
     const osc = audio.createOscillator(),
       gain = audio.createGain();
+    const start = audio.currentTime + delay;
     osc.type = 'triangle';
-    osc.frequency.setValueAtTime(pitch, audio.currentTime);
-    osc.frequency.exponentialRampToValueAtTime(pitch * 0.45, audio.currentTime + duration);
-    gain.gain.setValueAtTime(0.18, audio.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + duration);
+    osc.frequency.setValueAtTime(pitch, start);
+    osc.frequency.exponentialRampToValueAtTime(pitch * 0.45, start + duration);
+    gain.gain.setValueAtTime(0.18, start);
+    gain.gain.exponentialRampToValueAtTime(0.001, start + duration);
     osc.connect(gain);
     gain.connect(audio.destination);
-    osc.start();
-    osc.stop(audio.currentTime + duration);
+    osc.start(start);
+    osc.stop(start + duration);
   } catch {
     /* Silent play is supported on browsers without web audio. */
   }

@@ -7,7 +7,7 @@ import { makeChain } from '../server/chain';
 import artifact from '../server/artifact.json' with { type: 'json' };
 import { act, newPlayer, finish } from '../server/game';
 import { dig } from '../server/mine';
-import { cityGoals, emptyBag } from '../shared';
+import { bitkubOre, cityGoals, emptyBag } from '../shared';
 
 test('signed claims, escrow races, city crafting and permanent gear on a private in-memory EVM', async (t) => {
   const keys = Array.from({ length: 4 }, () => generatePrivateKey());
@@ -95,4 +95,17 @@ test('signed claims, escrow races, city crafting and permanent gear on a private
   assert.equal((await chain.profile(b)).owned[6], 2);
   await chain.submit('3', c, 'craft', [4]);
   assert.equal((await chain.profile(c)).gear[4], 1);
+
+  // The same item slot remains tradable and is spent by the seventh suit upgrade.
+  await chain.submit('2', b, 'createOffer', [bitkubOre, 1, 0, 1]);
+  const [offer] = (await chain.profile(c)).offers;
+  await chain.submit('3', c, 'acceptOffer', [offer.id]);
+  assert.equal((await chain.profile(c)).owned[bitkubOre], 81);
+  const supplies = emptyBag();
+  supplies[1] = 40;
+  await chain.submit('3', c, 'claim', [], { wallet: c, batch: generatePrivateKey(), amounts: supplies });
+  for (let i = 0; i < 7; i++) await chain.submit('3', c, 'craft', [1]);
+  const upgraded = await chain.profile(c);
+  assert.equal(upgraded.gear[1], 7);
+  assert.equal(upgraded.owned[bitkubOre], 80);
 });

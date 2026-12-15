@@ -1,6 +1,6 @@
 import { createHash, randomInt } from 'node:crypto';
 import { NeuralNetwork } from '@nlpjs/neural';
-import { quizAttempts, rareChance, region, type Quiz } from '../shared.js';
+import { bitkubChance, bitkubOre, commonChance, quizAttempts, region, type Quiz } from '../shared.js';
 import { hints, originalPools, questionPools, topics } from './questions.js';
 
 export const questions = questionPools.flat();
@@ -202,7 +202,8 @@ export function newQuiz(depth: number, previous?: string, history: QuizHistory =
   return { prompt: card.prompt, remaining: quizAttempts, phase: 'answer' };
 }
 
-export function drawMineral() {
-  // Common: stone, copper, iron. Rare: crystal, obsidian, starcore.
-  return randomInt(100) < rareChance ? randomInt(3, 6) : randomInt(3);
+export function drawMineral(roll = randomInt(1000)) {
+  // Roll in tenths of a percent, then choose uniformly within the tier.
+  if (roll < bitkubChance * 10) return bitkubOre;
+  return roll < (100 - commonChance) * 10 ? randomInt(3, bitkubOre) : randomInt(3);
 }

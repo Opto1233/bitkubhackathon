@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { useRef, useEffect } from 'react';
-import { region, width, type Mine, type Dir } from '../shared';
+import { bitkubOre, region, width, type Mine, type Dir } from '../shared';
 import { miner, tile, lantern, backdrop, random } from './art';
 
 function bitmap(w: number, h: number, render: (ctx: CanvasRenderingContext2D) => void) {
@@ -154,6 +154,7 @@ export function MineScene(props: Controls) {
         }
       }
       const first = Math.max(0, Math.floor(offset / 32));
+      const gems: [number, number][] = [];
       for (let row = Math.max(1, Math.floor(-base / 32) + 1); row <= (h - base) / 32 + 1; row++) {
         const cells = m.rows[row - m.top];
         if (!cells) continue;
@@ -170,6 +171,9 @@ export function MineScene(props: Controls) {
             for (let i = 0; i < 9; i++)
               c.fillRect(px + Math.floor(rand() * 27), py + Math.floor(rand() * 30), 5, 2);
             if (row % 5 === 0) lantern(c, px + 8, py + 9, time);
+          } else if (id === bitkubOre) {
+            c.drawImage(getTile(region(row), -1, variant, false), px, py);
+            gems.push([px, py]);
           } else {
             c.drawImage(getTile(region(row), id, variant, row === 1), px, py);
             if (id > 0) {
@@ -198,6 +202,19 @@ export function MineScene(props: Controls) {
         light.addColorStop(1, '#12091f80');
         c.fillStyle = light;
         c.fillRect(0, 0, w, h);
+      }
+      // Draw after the cave shade so the mark stays visible at the edge of the lamp.
+      for (const [px, py] of gems) {
+        const glow = c.createRadialGradient(px + 16, py + 16, 10, px + 16, py + 16, 25);
+        glow.addColorStop(0, '#00ffa980');
+        glow.addColorStop(1, '#00ffa900');
+        c.fillStyle = glow;
+        c.fillRect(px - 9, py - 9, 50, 50);
+        c.drawImage(getTile(0, bitkubOre, 0, false), px, py);
+        const glint = Math.round(2 + Math.sin(time / 220) * 2);
+        c.fillStyle = '#e5fff2';
+        c.fillRect(px + 7 - glint, py + 6, 1 + glint * 2, 1);
+        c.fillRect(px + 7, py + 6 - glint, 1, 1 + glint * 2);
       }
       if (!m.seq) {
         const pulse = Math.round(Math.sin(time / 210) * 2);
