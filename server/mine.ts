@@ -1,0 +1,106 @@
+import { randomBytes, randomUUID, createHmac } from 'node:crypto';
+import { type Dir, type Mine, width, capacity, count, emptyBag, region } from '../shared.js';
+
+export class RuleError extends Error {}
+export function requireRule(value: unknown, message: string): asserts value {
+  if (!value) throw new RuleError(message);
+}
+export type Run = Omit<Mine, 'rows' | 'top' | 'delay'> & {
+  secret: string;
+  limit: number;
+  cleared: number[];
+  last: number;
+};
+export function expedition(gear: number[] = [0, 0, 0, 0, 0]): Run {
+  const u = (randomBytes(6).readUIntBE(0, 6) + 0.5) / 2 ** 48;
+  const limit = Math.ceil((16 + 28 * Math.sqrt(-Math.log(u))) * (1 + 0.35 * gear[1]));
+  return {
+    id: randomUUID(),
+    secret: randomBytes(16).toString('hex'),
+    seq: 0,
+    x: Math.floor(width / 2),
+    depth: 0,
+    gear,
+    limit,
+    cleared: [],
+    bag: emptyBag(),
+    last: 0,
+    result: 'mining',
+  };
+}
+// Each layer has a distinct mixture. Horizontal seams give players a reason to turn.
+const seams = [
+  [0, 0, 0, 1, 1],
+  [0, 1, 1, 2, 2, 2],
+  [1, 2, 2, 3, 3],
+  [2, 3, 3, 4, 4],
+  [3, 4, 4, 5, 5],
+];
+function layer(run: Run, y: number) {
+  const data = createHmac('sha256', run.secret).update(String(y)).digest();
+  const zone = region(y),
+    choices = seams[zone];
+  const abyssBonus = Math.max(0, Math.floor((y - 100) / 50));
+  const row: number[] = [];
+  for (let x = 0; x < width; x++) {
+    const roll = data[x];
+    let value =
+      roll < 105 + zone * 10 + Math.min(25, abyssBonus * 3) ? choices[roll % choices.length] : -1;
+    if (zone >= 2 && roll >= 256 - 2 * (zone - 1) - Math.min(12, abyssBonus))
+      value = 6 + ((x + data[22]) % 3);
+    if (x > 0 && roll >= 155 && roll < 193 && row[x - 1] >= 0 && row[x - 1] < 6) value = row[x - 1];
+    if (y === 1 && x === 8) value = 1;
+    if (y === 2 && x === 8) value = 0;
+    if (y === 3 && x === 8) value = 1;
+    if (y >= 4 && y <= 6 && x === 8) value = 0;
+    row.push(run.cleared.includes(y * width + x) ? -2 : value);
+  }
+  return row;
+}
+function delay(run: Run) {
+  const hardness = 1 + Math.min(1.2, run.depth / 125);
+  return Math.round((305 * hardness) / (1 + run.gear[0] * 0.36));
+}
+export function visible(run: Run): Mine {
+  const { id, x, seq, depth, bag, gear, result } = run;
+  const top = Math.max(1, depth - 8);
+  const rows = Array.from({ length: depth + (gear[3] ? 15 : 10) - top + 1 }, (_, i) =>
+    layer(run, top + i),
+  );
+  return { id, x, seq, depth, bag, gear, result, top, rows, delay: Math.max(0, run.last - Date.now()) };
+}
+export function dig(run: Run, dir: Dir, now: number) {
+  requireRule(run.result === 'mining', 'This run has ended.');
+  requireRule(['left', 'right', 'down'].includes(dir), 'Select an adjacent block.');
+  requireRule(now >= run.last - 20, 'Your pickaxe is still swinging.');
+  const x = run.x + (dir === 'left' ? -1 : dir === 'right' ? 1 : 0);
+  const depth = run.depth + (dir === 'down' ? 1 : 0);
+  requireRule(x >= 0 && x < width, 'Edge of the shaft. Try digging down.');
+  const row = depth ? layer(run, depth) : [];
+  const item = row[x] ?? -2;
+  requireRule(
+    count(run.bag) < capacity(run.gear) || item < 0,
+    'Backpack full. Return to secure your haul.',
+  );
+  run.x = x;
+  run.depth = depth;
+  run.seq++;
+  if (depth >= run.limit) {
+    run.result = 'overheated';
+    return;
+  }
+  run.last = now + (item === -2 ? 125 : delay(run));
+  if (item !== -2) {
+    run.cleared.push(depth * width + x);
+    if (item >= 0) run.bag[item]++;
+    if (run.gear[4]) {
+      for (const adj of [x - 1, x + 1]) {
+        if (row[adj] >= 0 && count(run.bag) < capacity(run.gear)) {
+          run.bag[row[adj]]++;
+          run.cleared.push(depth * width + adj);
+        }
+      }
+    }
+  }
+  run.cleared = run.cleared.filter((cell) => cell >= (depth - 8) * width);
+}

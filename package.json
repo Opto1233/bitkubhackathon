@@ -1,0 +1,38 @@
+{
+  "name": "dig-deep",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx dev.ts",
+    "build": "tsc --noEmit && vite build",
+    "test": "tsx --test tests/*.test.ts",
+    "contract": "node contracts/compile.mjs",
+    "predev": "npm run contract",
+    "prebuild": "npm run contract",
+    "pretest": "npm run contract",
+    "smoke": "node tests/two-players.mjs"
+  },
+  "dependencies": {
+    "@fontsource/barlow": "^5.2.0",
+    "@fontsource/press-start-2p": "^5.2.0",
+    "pg": "^8.14.0",
+    "phaser": "^3.90.0",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "viem": "^2.31.0"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.3",
+    "@types/node": "^24.0.0",
+    "@types/pg": "^8.11.0",
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0",
+    "ganache": "7.9.2",
+    "playwright-core": "^1.55.0",
+    "prettier": "^3.5.0",
+    "solc": "0.8.30",
+    "tsx": "^4.20.0",
+    "typescript": "~5.9.2",
+    "vite": "^7.1.0"
+  }
+}
