@@ -368,7 +368,7 @@ function App() {
             </div>
             {panel !== 'How to play' && (
               <div className="network">
-                {view.network}
+                {view.network === 'Offline' ? 'Guest save · KUB disconnected' : view.network}
                 {wallet ? ' · ' + short(wallet) : ''}
               </div>
             )}
@@ -401,7 +401,7 @@ function App() {
               New expedition
             </button>
             <button onClick={() => open('Pack')}>
-              {count(pending) ? 'View & claim loot' : 'Open pack'}
+              {count(pending) && view.network !== 'Offline' ? 'View & claim loot' : 'Open pack'}
             </button>
           </article>
         </div>

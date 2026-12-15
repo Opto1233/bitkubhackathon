@@ -36,7 +36,15 @@ Keep `npm run dev` running in simulator mode. Run `npm run mobile` in a second t
 - `npm run smoke` uses Chrome with two temporary profiles against the running local simulator.
 - `npm run build` compiles the contract, checks TypeScript and creates the Vite client bundle.
 
-## Hosted configuration
+## Cloudflare Workers and D1
+
+The Cloudflare project `bitkubhackathon` builds from the repository root. Use `npm run build` and `npx wrangler deploy`. Wrangler serves `dist` and routes `/api/game` to `worker.ts`. The `DB` binding in `wrangler.jsonc` points to the game's D1 database. For a separate deployment, create a separate D1 database and replace the binding's name and ID. The first game request creates the table. This Worker uses D1 for saves and needs no PostgreSQL credentials.
+
+Run `npm ci`, `npm run build` and `npx wrangler dev --local` for a local Worker with isolated D1 storage. Keep the nested Ganache `fsevents` dependency optional when updating the lockfile so Linux can install it. Run `npm test` for D1, PostgreSQL, gameplay and local blockchain tests.
+
+Guest play works without KUB configuration. Wallet actions require a separately deployed contract and a server-side issuer. Never commit signing keys. Use separate storage for testnet and mainnet.
+
+## Node and Vercel hosting
 
 Serve the Vite build and the Node function at `/api/game` on the same origin. Set `DATABASE_URL` to a PostgreSQL database with permission to create the game table. The function creates the table on first use.
 

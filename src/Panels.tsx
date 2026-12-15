@@ -53,7 +53,11 @@ export function Panels({ tab, view, act, open, page, flip, hash }: PanelProps) {
   const owned = economy?.owned || [];
   const city = economy?.city || [];
   const built = cityGoals.every((goal, i) => city[i] >= goal);
-  const connect = (
+  const connect = network === 'Offline' ? (
+    <div className="connect">
+      <p>Keep mining as a guest. Your ore is saved for this browser. Wallet claims, trades and crafting are unavailable until KUB is connected.</p>
+    </div>
+  ) : (
     <div className="connect">
       <p>
         {local
@@ -67,7 +71,7 @@ export function Panels({ tab, view, act, open, page, flip, hash }: PanelProps) {
   );
   const claim = count(pending) > 0 && (
     <section>
-      <h3>Ready to claim</h3>
+      <h3>{network === 'Offline' ? 'Secured ore and parts' : 'Ready to claim'}</h3>
       <Loot bag={pending} />
       {wallet && (
         <button className="gold" onClick={() => act({ action: 'claim' })}>
@@ -124,7 +128,7 @@ export function Panels({ tab, view, act, open, page, flip, hash }: PanelProps) {
         <section>
           <h3>{wallet ? short(wallet) : 'Guest miner'}</h3>
           <p>Best depth · {best} m</p>
-          <p>Secured items · {count(pending)} waiting to claim</p>
+          <p>Secured items · {count(pending)}{network !== 'Offline' && ' waiting to claim'}</p>
         </section>
         <p>
           {wallet
