@@ -1,7 +1,9 @@
+import trivia from './trivia.json' with { type: 'json' };
+
 // Keep existing prompts stable. An unfinished quiz in a guest save refers to its prompt.
 // Each row contains the question, the answer shown on review, then other accepted forms.
 export type Question = [prompt: string, answer: string, ...alternatives: string[]];
-export const questionPools: Question[][] = [
+export const originalPools: Question[][] = [
   // Grassland Caves
   [
     ['Which planet is known as the Red Planet?', 'Mars', 'planet Mars', 'ดาวอังคาร', 'Mars planet'],
@@ -308,3 +310,93 @@ export const questionPools: Question[][] = [
     ],
   ],
 ];
+
+// Key by review answer so reordering the pools cannot change a clue.
+const originalHints: Record<string, string> = {
+  'Mars': 'It’s the fourth planet from the Sun.',
+  'Jupiter': 'Look for the Great Red Spot.',
+  'Gravity': 'It also makes a dropped apple fall.',
+  'Pacific Ocean': 'It lies between Asia and the Americas.',
+  'Mount Everest': 'It sits on the border of Nepal and China.',
+  'Bangkok': 'Locals call it Krung Thep.',
+  'Egypt': 'The Nile flows through this country into the Mediterranean.',
+  'Africa': 'It’s the continent just south of Europe.',
+  'Oxygen': 'It makes up about a fifth of the air.',
+  'Heart': 'You can feel its rhythm at your wrist.',
+  'Honey': 'Bees store it in wax cells inside a hive.',
+  '100 years': 'Count ten decades.',
+  'Panda': 'This bear has dark patches around its eyes.',
+  'Paris': 'It’s the French capital.',
+  'Diamond': 'This gemstone is made of carbon.',
+  'Gold': 'Its symbol comes from the Latin word aurum.',
+  'Tadpole': 'It swims with a tail and breathes through gills.',
+  'Koala': 'This tree-dwelling marsupial has fluffy round ears.',
+  'Hexagon': 'Think of the shape of a honeycomb cell.',
+  '9': 'Try the number just below ten.',
+  'Piano': 'Its keys make small hammers strike strings.',
+  'Knight': 'Look for the piece shaped like a horse.',
+  'Badminton': 'Players hit a feathered cone over a high net.',
+  'Compass': 'Its needle points toward magnetic north.',
+  'Mercury': 'It shares a name with a liquid metal.',
+  'Tokyo': 'This city was once called Edo.',
+  'Magma': 'It’s called lava once it reaches the surface.',
+  'Portuguese': 'Think of the language spoken in Lisbon.',
+  'Graphite': 'It’s a soft form of carbon that flakes into layers.',
+  'Copper': 'This reddish metal turns green as it weathers.',
+  'Hypotenuse': 'It’s opposite the right angle.',
+  'Enamel': 'It coats the outside of your teeth.',
+  'Carbon dioxide': 'You breathe it out, and it makes soda fizz.',
+  'Iron': 'Its chemical symbol is Fe.',
+  'Uranus': 'It’s the seventh planet from the Sun.',
+  'Sodium': 'It pairs with chloride to make table salt.',
+  'Canberra': 'This planned city lies between Sydney and Melbourne.',
+  'Friction': 'Rub your palms together and feel the heat.',
+  'Vincent van Gogh': 'This Dutch artist also painted Sunflowers.',
+  '23': 'Skip the next two numbers. One divides by three, the other by two.',
+  'Inca': 'This empire ruled from Cusco in the Andes.',
+  'Evaporation': 'It’s how a puddle disappears on a sunny day.',
+  'Pyrite': 'Its shiny crystals often form cubes.',
+  'Pumice': 'You might use this rough stone to smooth your heels.',
+  'Danube': 'A famous Strauss waltz calls this river blue.',
+  'Strait of Gibraltar': 'It shares its name with a famous Rock at the entrance to the Mediterranean.',
+  'Johannes Kepler': 'NASA named a planet-hunting space telescope after him.',
+  'Helium': 'It’s the second element on the periodic table.',
+  '1,080°': 'Split the shape into six triangles, each worth 180°.',
+  'Cuneiform': 'Sumerian scribes pressed reeds into wet clay to write it.',
+  'Mitochondria': 'They’re often called the powerhouses of the cell.',
+  'Barometer': 'Its name starts with the pressure unit “bar”.',
+  'Sublimation': 'Dry ice does this at room temperature.',
+  'Ohm': 'Its symbol is the Greek letter Ω.',
+  '20': 'Each vertex connects to five non-neighbors. Count each line only once.',
+  'William Shakespeare': 'He also wrote Macbeth and Hamlet.',
+  'Cinnabar': 'This red mineral was used to make vermilion pigment.',
+  'Mohorovičić discontinuity': 'Its four-letter nickname starts with “Mo”.',
+  'Triton': 'It shares its name with Poseidon’s son.',
+  'Weber': 'Its symbol is Wb.',
+  'Lesotho': 'Its capital is Maseru.',
+  '101': 'Try the first odd number above 99.',
+  'Treaty of Tordesillas': 'The treaty takes its name from a Spanish town beginning with “Tor”.',
+  'Constantinople': 'Today the city is called Istanbul.',
+  'Icosahedron': 'The Greek prefix for twenty is “icosa-”.',
+  'Aphelion': 'Its opposite is perihelion. Start with “ap-”.',
+  'Robert Hooke': 'He also gave his name to a law about springs.',
+  'Tungsten': 'Its other name is wolfram.',
+  'Fibonacci': 'He was also known as Leonardo of Pisa.',
+  '5': 'Count the edges of a pentagon, the face of its dual solid.',
+};
+
+// A hint belongs to its prompt. Two questions can have the same answer.
+export const hints = new Map<string, string>();
+export const topics = new Map<string, string>();
+export const questionPools = originalPools.map((original, zone) => {
+  for (const [prompt, answer] of original) {
+    hints.set(prompt, originalHints[answer]);
+    topics.set(prompt, 'General');
+  }
+  const extra = trivia[zone].map(([topic, prompt, hint, answer, ...aliases]): Question => {
+    hints.set(prompt, hint);
+    topics.set(prompt, topic);
+    return [prompt, answer, ...aliases];
+  });
+  return [...original, ...extra];
+});

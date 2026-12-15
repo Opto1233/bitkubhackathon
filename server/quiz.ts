@@ -1,7 +1,7 @@
-import { randomInt } from 'node:crypto';
+import { createHash, randomInt } from 'node:crypto';
 import { NeuralNetwork } from '@nlpjs/neural';
 import { quizAttempts, rareChance, region, type Quiz } from '../shared.js';
-import { questionPools } from './questions.js';
+import { hints, originalPools, questionPools, topics } from './questions.js';
 
 export const questions = questionPools.flat();
 const bank = new Map(questions.map((row) => [row[0], row]));
@@ -10,6 +10,11 @@ export function solution(prompt: string) {
   const row = bank.get(prompt);
   if (!row) throw new Error('Unknown quiz prompt');
   return row[1];
+}
+
+export function visibleQuiz(quiz?: Quiz): Quiz | undefined {
+  if (quiz?.phase !== 'answer' || quiz.remaining === quizAttempts) return quiz;
+  return { ...quiz, hint: hints.get(quiz.prompt) };
 }
 
 function normalize(text: string) {
@@ -82,11 +87,18 @@ function trainingForms(name: string) {
   }
   return [...forms];
 }
+// Keep the neural model bounded. Multiple later prompts may share the same answer.
+const trained = new Set(originalPools.flat().map(([prompt]) => prompt));
+const knownAnswers = new Set(Array.from(aliases.values()).flat());
 const classifier = new NeuralNetwork({ iterations: 240, errorThresh: 0.000001 });
 classifier.train(
-  Array.from(aliases).flatMap(([prompt, names]) =>
-    names.flatMap(trainingForms).map((name) => ({ input: features(name), output: { [prompt]: 1 } })),
-  ),
+  Array.from(aliases)
+    .filter(([prompt]) => trained.has(prompt))
+    .flatMap(([prompt, names]) =>
+      names
+        .flatMap(trainingForms)
+        .map((name) => ({ input: features(name), output: { [prompt]: 1 } })),
+    ),
 );
 
 // Bounded spelling tolerance, including adjacent transpositions. Numbers, formulas
@@ -119,14 +131,47 @@ export function correctAnswer(prompt: string, answer: string) {
   const phrase = response(prompt, answer);
   if (!phrase || /\b(?:not|no|never|isnt|or|neither|nor)\b/.test(phrase)) return false;
   const text = compact(phrase);
+  const names = aliases.get(prompt);
+  if (!names) return false;
+  if (names.includes(text)) return true;
+  // Never auto-correct another valid answer, e.g. Iran to Iraq.
+  if (knownAnswers.has(text) || !names.some((name) => closeSpelling(text, name))) return false;
+  if (!trained.has(prompt)) return true;
   const scores = classifier.run(features(text));
-  if (!(scores[prompt] >= 0.25) || scores[prompt] < Math.max(...Object.values(scores))) return false;
-  return aliases.get(prompt)?.some((name) => closeSpelling(text, name)) ?? false;
+  return scores[prompt] >= 0.25 && scores[prompt] >= Math.max(...Object.values(scores));
 }
 
-export function newQuiz(depth: number, previous?: string): Quiz {
-  const choices = questionPools[region(depth)].filter(([prompt]) => prompt !== previous);
-  return { prompt: choices[randomInt(choices.length)][0], remaining: quizAttempts, phase: 'answer' };
+// Compact, stable IDs keep saves small and survive reordering the question bank.
+const decks = questionPools.map((pool) =>
+  pool.map(([prompt]) => ({
+    prompt,
+    topic: topics.get(prompt),
+    id: createHash('sha256').update(prompt).digest('hex').slice(0, 12),
+  })),
+);
+export type QuizHistory = Record<number, string[]>;
+
+export function newQuiz(depth: number, previous?: string, history: QuizHistory = {}): Quiz {
+  const zone = region(depth);
+  const deck = decks[zone];
+  const seen = new Set(history[zone]);
+  const last = deck.find((card) => card.id === history[zone]?.at(-1));
+  // Older saves only recorded the previous prompt.
+  if (!last && previous) {
+    const prior = deck.find((card) => card.prompt === previous);
+    if (prior) seen.add(prior.id);
+  }
+  let available = deck.filter((card) => !seen.has(card.id));
+  if (!available.length) {
+    seen.clear();
+    available = deck.filter((card) => card !== last && card.prompt !== previous);
+  }
+  const previousTopic = topics.get(previous ?? '') ?? last?.topic;
+  const varied = available.filter((card) => card.topic !== previousTopic);
+  const choices = varied.length ? varied : available;
+  const card = choices[randomInt(choices.length)];
+  history[zone] = [...seen, card.id];
+  return { prompt: card.prompt, remaining: quizAttempts, phase: 'answer' };
 }
 
 export function drawMineral() {

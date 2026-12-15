@@ -12,7 +12,9 @@ The local server runs PostgreSQL through PGlite and deploys the Solidity contrac
 
 Below 6 m, one of the next three fresh dirt blocks hides a general knowledge question. More appear after another 5–9 fresh dirt blocks. You need space in your backpack. Mining pauses until you answer correctly or use all four tries.
 
-The five mine zones have 14 questions each. Difficulty increases at 21, 41, 61 and 101 m. A neural classifier runs on the game server without an external API key. It uses the answers and aliases in `server/questions.ts` and accepts common phrasing, spelling mistakes and swapped letters. Keep answers short. Numbers and chemical formulas need to match a known answer.
+The five zones hold 1,128 questions (206, 227, 232, 232 and 231). Each guest sees every prompt in a zone before its cycle resets, even across expeditions. The picker alternates topics when possible. A first miss reveals a hint for the remaining tries. Difficulty increases at 21, 41, 61 and 101 m. Answer checking runs locally on the server. It checks aliases first, then bounded spelling corrections, with a neural classifier for the original pool. No external API key is needed. Keep answers short. Numbers and chemical formulas need to match a known answer.
+
+Keep prompts stable because saves reference them. The original questions live in `server/questions.ts`. Each additional row in `server/trivia.json` contains the topic, prompt, first-miss hint, review answer and optional aliases. The five arrays follow zone order. Factual references include [country data](https://github.com/mledoze/countries), [element data](https://github.com/Bowserinator/Periodic-Table-JSON) and [book metadata](https://github.com/benoitvallon/100-best-books). No remote downloads are needed to play.
 
 After four misses, the game shows the correct answer until you choose **Keep mining**. Attempts, earned draws and answer reviews survive a refresh.
 

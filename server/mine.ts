@@ -1,7 +1,7 @@
 import { randomBytes, randomUUID, randomInt, createHmac } from 'node:crypto';
 import { type Dir, type Mine, width, capacity, count, emptyBag, region } from '../shared.js';
 
-import { newQuiz } from './quiz.js';
+import { newQuiz, visibleQuiz, type QuizHistory } from './quiz.js';
 
 export class RuleError extends Error {}
 export function requireRule(value: unknown, message: string): asserts value {
@@ -14,6 +14,7 @@ export type Run = Omit<Mine, 'rows' | 'top' | 'delay'> & {
   last: number;
   dirtUntilQuiz?: number;
   previousPrompt?: string;
+  quizHistory?: QuizHistory;
 };
 // With no suit, the first 30 m are safe and the median overheat depth is 60 m.
 export function heatLimit(suitLevel: number, roll: number) {
@@ -83,7 +84,7 @@ export function visible(run: Run): Mine {
     bag,
     gear,
     result,
-    quiz: run.quiz,
+    quiz: visibleQuiz(run.quiz),
     top,
     rows,
     delay: Math.max(0, run.last - Date.now()),
@@ -118,7 +119,7 @@ export function dig(run: Run, dir: Dir, now: number) {
     if (item === -1 && depth > 6 && count(run.bag) < capacity(run.gear)) {
       run.dirtUntilQuiz ??= randomInt(1, 4);
       if (--run.dirtUntilQuiz === 0) {
-        run.quiz = newQuiz(depth, run.previousPrompt);
+        run.quiz = newQuiz(depth, run.previousPrompt, (run.quizHistory ??= {}));
         run.previousPrompt = run.quiz.prompt;
         run.dirtUntilQuiz = randomInt(5, 10);
       }

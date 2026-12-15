@@ -103,7 +103,7 @@ export const rareChance = 20;
 export const answerLimit = 80;
 export const quizLevels = ['Easy', 'Medium', 'Hard', 'Expert', 'Master'] as const;
 export type Quiz = { prompt: string; remaining: number } & (
-  { phase: 'answer' | 'draw' } | { phase: 'review'; solution: string }
+  { phase: 'answer'; hint?: string } | { phase: 'draw' } | { phase: 'review'; solution: string }
 );
 export type Mine = {
   quiz?: Quiz;

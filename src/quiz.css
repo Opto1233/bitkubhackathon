@@ -118,7 +118,12 @@
   font-weight: 500;
 }
 .quiz .retry {
-  color: #ffad92;
+  color: var(--cream);
+  line-height: 1.35;
+}
+.quiz .retry strong {
+  color: var(--gold);
+  margin-inline: 3px;
 }
 .quiz .gold {
   font-size: 18px;

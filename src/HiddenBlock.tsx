@@ -116,7 +116,9 @@ export function HiddenBlock({ quiz, depth, drawn, busy, error, act, resume }: Pr
             onChange={(event) => setAnswer(event.target.value)}
           />
           <p className={retries ? 'retry' : ''} role="status">
-            {retries ? 'Incorrect. Try another answer.' : 'Answer correctly to draw one mineral.'}
+            {quiz.hint ? (
+              <>Not quite. <strong>Hint</strong> {quiz.hint}</>
+            ) : retries ? 'Incorrect. Try another answer.' : 'Answer correctly to draw one mineral.'}
           </p>
           <button className="gold" disabled={busy || !answer.trim()}>
             {busy ? 'Checking…' : 'Check answer'}

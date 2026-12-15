@@ -5,7 +5,7 @@ import { act, finish, newPlayer, type Player } from '../server/game';
 import { dig, visible } from '../server/mine';
 import { correctAnswer, questions, newQuiz } from '../server/quiz';
 import { count, capacity, type Command } from '../shared';
-import { questionPools } from '../server/questions';
+import { hints, originalPools, questionPools, topics } from '../server/questions';
 
 function atDirt() {
   const player = newPlayer();
@@ -20,8 +20,9 @@ function send(player: Player, command: Command) {
 }
 
 test('short answers accept synonyms and minor typos, rejecting other answers and negations', () => {
-  for (const [prompt, ...names] of questions) {
-    for (const [, ...aliases] of questions) {
+  const originals = originalPools.flat();
+  for (const [prompt, ...names] of originals) {
+    for (const [, ...aliases] of originals) {
       for (const alias of aliases) {
         assert.equal(correctAnswer(prompt, alias), names.includes(alias), prompt + ' / ' + alias);
       }
@@ -60,8 +61,21 @@ test('short replies allow close spelling, conversational answers and familiar al
   ];
   for (const [target, accept, reject] of examples) {
     const prompt = questions.find((q) => q[1] === target)![0];
-    for (const text of accept) assert.equal(correctAnswer(prompt, text), true, target + ' / ' + text);
-    for (const text of reject) assert.equal(correctAnswer(prompt, text), false, target + ' / ' + text);
+    for (const text of accept)
+      assert.equal(correctAnswer(prompt, text), true, target + ' / ' + text);
+    for (const text of reject)
+      assert.equal(correctAnswer(prompt, text), false, target + ' / ' + text);
+  }
+});
+
+test('every question has a hint that is not an accepted answer', () => {
+  assert.ok(questions.length > 1000);
+  assert.equal(new Set(hints.values()).size, questions.length);
+  for (const [prompt, ...answers] of questions) {
+    const hint = hints.get(prompt)!;
+    assert.ok(hint?.trim(), prompt);
+    assert.ok(!correctAnswer(prompt, hint), prompt);
+    for (const answer of answers) assert.ok(correctAnswer(prompt, answer), prompt + ' / ' + answer);
   }
 });
 
@@ -84,6 +98,37 @@ test('each zone uses a distinct pool and skips the previous prompt even on later
         assert.notEqual(quiz.prompt, previous);
       }
   }
+});
+
+test('each zone deals a full cycle before repeating, including across saves', () => {
+  let history = {};
+  let previous: string | undefined;
+  for (const [zone, depth] of [7, 21, 41, 61, 101].entries()) {
+    const seen = new Set<string>();
+    for (const _ of questionPools[zone]) {
+      const { prompt } = newQuiz(depth, previous, history);
+      if (seen.size === 1) assert.notEqual(topics.get(prompt), topics.get(previous!));
+      assert.ok(!seen.has(prompt), prompt);
+      seen.add(prompt);
+      previous = prompt;
+      history = JSON.parse(JSON.stringify(history));
+    }
+    assert.notEqual(newQuiz(depth, previous, history).prompt, previous);
+  }
+});
+
+test('expeditions carry quiz history privately across the surface', async () => {
+  const player = atDirt();
+  dig(player.run, 'down', 1000);
+  const { quizHistory, previousPrompt } = player.run;
+  assert.ok(quizHistory?.[0].length);
+  assert.ok(!('quizHistory' in visible(player.run)));
+  for (let i = 0; i < 4; i++) await send(player, { action: 'answer', answer: 'unknown' });
+  await send(player, { action: 'dismissReview' });
+  finish(player);
+  await send(player, { action: 'start' });
+  assert.deepEqual(player.run.quizHistory, quizHistory);
+  assert.equal(player.run.previousPrompt, previousPrompt);
 });
 
 test('hidden dirt looks ordinary, pauses the run, and never exposes the answer or the counter', async () => {
@@ -118,14 +163,17 @@ test('the fourth try can win, refresh preserves a draw, and replaying it cannot 
   const answer = questions.find((row) => row[0] === prompt)![1];
   for (let remaining = 3; remaining > 0; remaining--) {
     const seq = player.run.seq;
-    await send(player, { action: 'answer', answer: 'unknown' });
+    const { mine } = await send(player, { action: 'answer', answer: 'unknown' });
+    assert.deepEqual(mine.quiz, { prompt, remaining, phase: 'answer', hint: hints.get(prompt) });
     await assert.rejects(send(player, { action: 'answer', answer, seq }), /another tab/);
     player = JSON.parse(JSON.stringify(player));
+    assert.deepEqual(visible(player.run).quiz, mine.quiz);
     assert.deepEqual(player.run.quiz, { prompt, remaining, phase: 'answer' });
   }
   await send(player, { action: 'answer', answer: 'The answer is ' + answer + '!' });
   player = JSON.parse(JSON.stringify(player));
   assert.equal(player.run.quiz?.phase, 'draw');
+  assert.ok(!('hint' in visible(player.run).quiz!));
   assert.equal(count(player.run.bag), max - 1);
   assert.throws(() => finish(player), /hidden block/);
   await assert.rejects(send(player, { action: 'answer', answer }), /No question/);

@@ -58,7 +58,7 @@ export async function act(player: Player, session: string, cmd: Command, chain: 
       'Enter a short answer first.',
     );
     if (correctAnswer(quiz.prompt, text)) {
-      quiz.phase = 'draw';
+      run.quiz = { prompt: quiz.prompt, remaining: quiz.remaining, phase: 'draw' };
     } else if (--quiz.remaining === 0) {
       run.quiz = { ...quiz, phase: 'review', solution: solution(quiz.prompt) };
     }
@@ -116,6 +116,8 @@ export async function act(player: Player, session: string, cmd: Command, chain: 
     requireRule(run.result !== 'mining', 'Finish the current expedition first.');
     const gear = player.wallet ? (await chain.profile(player.wallet)).gear : undefined;
     player.run = expedition(gear);
+    player.run.quizHistory = run.quizHistory;
+    player.run.previousPrompt = run.previousPrompt;
   } else if (action !== 'state') {
     requireRule(
       Object.hasOwn(transactionLengths, action) && player.wallet,
