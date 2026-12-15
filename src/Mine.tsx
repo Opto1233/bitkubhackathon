@@ -120,7 +120,8 @@ export function MineScene(props: Controls) {
         moved = -2000;
         face = 1;
       }
-      if (prev.seq !== m.seq) {
+      if (!state.current.enabled) pressed = undefined;
+      if (prev.x !== m.x || prev.depth !== m.depth) {
         fromX = prev.x;
         fromY = prev.depth;
         face = Math.sign(m.x - prev.x) || face;

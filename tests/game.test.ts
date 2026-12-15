@@ -53,6 +53,8 @@ test('digging past 1000 m keeps a bounded window, cleared cells cannot be farmed
   dig(run, 'left', 3000);
   dig(run, 'right', 4000);
   assert.equal(count(run.bag), loot);
+  // This test isolates terrain generation, leaving quiz resolution to the quiz tests.
+  run.dirtUntilQuiz = 1101;
   for (let i = 1; i < 1100; i++) dig(run, 'down', 5000 + i * 1200);
   assert.equal(run.depth, 1100);
   assert.ok(run.cleared.length < 20);

@@ -5,7 +5,8 @@ import { createPgConfig } from '@electric-sql/pglite/node-postgres';
 import { postgresStore } from '../server/store';
 import { act } from '../server/game';
 import { makeChain } from '../server/chain';
-import type { Command } from '../shared';
+import { count, type Command } from '../shared';
+import { newQuiz, questions } from '../server/quiz';
 
 test('Postgres persists and serializes a mining session, even after a rejected move', async (t) => {
   const pool = new pg.Pool({ ...createPgConfig('memory://'), max: 1, idleTimeoutMillis: 0 });
@@ -21,4 +22,19 @@ test('Postgres persists and serializes a mining session, even after a rejected m
   assert.equal(restored.id, mine.id);
   assert.equal(restored.depth, 1);
   assert.equal(restored.bag[1], 1);
+
+  const quiz = newQuiz();
+  await persist('guest', (player) => {
+    player.run.quiz = quiz;
+    return act(player, 'guest', { action: 'state' }, chain);
+  });
+  const answer = questions.find(([prompt]) => prompt === quiz.prompt)![1];
+  const earned = await send({ action: 'answer', id: mine.id, seq: restored.seq, answer });
+  assert.equal(earned.mine.quiz?.phase, 'draw');
+  const draw: Command = { action: 'draw', id: mine.id, seq: earned.mine.seq };
+  const draws = await Promise.allSettled([send(draw), send(draw)]);
+  assert.equal(draws.filter((result) => result.status === 'fulfilled').length, 1);
+  const saved = await send({ action: 'state' });
+  assert.equal(saved.mine.quiz, undefined);
+  assert.equal(count(saved.mine.bag), 2);
 });

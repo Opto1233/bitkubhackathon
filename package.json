@@ -17,6 +17,7 @@
   "dependencies": {
     "@fontsource/barlow": "^5.2.0",
     "@fontsource/press-start-2p": "^5.2.0",
+    "@nlpjs/neural": "4.25.0",
     "pg": "^8.14.0",
     "phaser": "^3.90.0",
     "react": "^19.1.0",

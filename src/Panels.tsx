@@ -100,6 +100,13 @@ export function Panels({ tab, view, act, open, page, flip, hash }: PanelProps) {
             to trade for materials, craft gear and help build the foundry.
           </p>
         </section>
+        <section>
+          <h3>Hidden blocks</h3>
+          <p>
+            Some dirt hides a quiz. You have four tries to answer. Get it right to draw a common or rare
+            mineral. The mine pauses while you answer.
+          </p>
+        </section>
         <div className="loot">
           {items.map((name, i) => (
             <span key={name} className="material">

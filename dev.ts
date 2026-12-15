@@ -80,18 +80,23 @@ async function sandbox(): Promise<LocalChain> {
 
 const chain = makeChain(process.env.KUB_CONTRACT ? undefined : await sandbox());
 const play = handler(persist, chain);
+// Keep the preview's live reload on the same loopback port as its game.
+const server = createServer();
 const app = await viteServer({
   server: {
     watch: { ignored: ['**/.data/**'] },
     middlewareMode: true,
-    fs: { deny: ['.env', '.env.*', '*.{crt,pem}', '**/.git/**', '**/.data/**'] },
+    hmr: { server },
+    fs: { deny: ['.env', '.env.*', '*.{crt,pem}', '**/.git/**', '**/.data/**', '**/server/**'] },
   },
   appType: 'spa',
 });
 const port = Number(process.env.PORT || 5173);
-createServer((req, res) => {
-  if (req.url === '/api/game') return void play(req, res);
-  app.middlewares(req, res);
-}).listen(port, '127.0.0.1', () =>
-  console.log('Dig Deep · ' + chain.info.network + ' · http://127.0.0.1:' + port),
-);
+server
+  .on('request', (req, res) => {
+    if (req.url === '/api/game') return void play(req, res);
+    app.middlewares(req, res);
+  })
+  .listen(port, '127.0.0.1', () =>
+    console.log('Dig Deep · ' + chain.info.network + ' · http://127.0.0.1:' + port),
+  );

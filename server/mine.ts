@@ -1,5 +1,7 @@
-import { randomBytes, randomUUID, createHmac } from 'node:crypto';
+import { randomBytes, randomUUID, randomInt, createHmac } from 'node:crypto';
 import { type Dir, type Mine, width, capacity, count, emptyBag, region } from '../shared.js';
+
+import { newQuiz } from './quiz.js';
 
 export class RuleError extends Error {}
 export function requireRule(value: unknown, message: string): asserts value {
@@ -10,6 +12,8 @@ export type Run = Omit<Mine, 'rows' | 'top' | 'delay'> & {
   limit: number;
   cleared: number[];
   last: number;
+  dirtUntilQuiz?: number;
+  previousPrompt?: string;
 };
 export function expedition(gear: number[] = [0, 0, 0, 0, 0]): Run {
   const u = (randomBytes(6).readUIntBE(0, 6) + 0.5) / 2 ** 48;
@@ -67,10 +71,23 @@ export function visible(run: Run): Mine {
   const rows = Array.from({ length: depth + (gear[3] ? 15 : 10) - top + 1 }, (_, i) =>
     layer(run, top + i),
   );
-  return { id, x, seq, depth, bag, gear, result, top, rows, delay: Math.max(0, run.last - Date.now()) };
+  return {
+    id,
+    x,
+    seq,
+    depth,
+    bag,
+    gear,
+    result,
+    quiz: run.quiz,
+    top,
+    rows,
+    delay: Math.max(0, run.last - Date.now()),
+  };
 }
 export function dig(run: Run, dir: Dir, now: number) {
   requireRule(run.result === 'mining', 'This run has ended.');
+  requireRule(!run.quiz, 'Finish the hidden block first.');
   requireRule(['left', 'right', 'down'].includes(dir), 'Select an adjacent block.');
   requireRule(now >= run.last - 20, 'Your pickaxe is still swinging.');
   const x = run.x + (dir === 'left' ? -1 : dir === 'right' ? 1 : 0);
@@ -93,7 +110,17 @@ export function dig(run: Run, dir: Dir, now: number) {
   if (item !== -2) {
     run.cleared.push(depth * width + x);
     if (item >= 0) run.bag[item]++;
-    if (run.gear[4]) {
+    // Only newly broken plain dirt counts. Keep the six-block starter route predictable.
+    if (item === -1 && depth > 6 && count(run.bag) < capacity(run.gear)) {
+      run.dirtUntilQuiz ??= randomInt(1, 4);
+      if (--run.dirtUntilQuiz === 0) {
+        run.quiz = newQuiz(run.previousPrompt);
+        run.previousPrompt = run.quiz.prompt;
+        run.dirtUntilQuiz = randomInt(5, 10);
+      }
+    }
+    // Reserve the last slot for the draw. A failed quiz block gives no materials.
+    if (run.gear[4] && !run.quiz) {
       for (const adj of [x - 1, x + 1]) {
         if (row[adj] >= 0 && count(run.bag) < capacity(run.gear)) {
           run.bag[row[adj]]++;

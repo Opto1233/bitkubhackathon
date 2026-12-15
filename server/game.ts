@@ -1,7 +1,8 @@
 import { randomBytes } from 'node:crypto';
 import { verifyMessage, getAddress, isAddress, type Address, type Hex } from 'viem';
-import type { Command, Result, View } from '../shared.js';
-import { count, emptyBag } from '../shared.js';
+import type { Command, Result } from '../shared.js';
+import { count, capacity, answerLimit, emptyBag } from '../shared.js';
+import { correctAnswer, drawMineral } from './quiz.js';
 import { dig, expedition, visible, requireRule, type Run } from './mine.js';
 import { makeChain, type Voucher } from './chain.js';
 export type Player = {
@@ -26,6 +27,7 @@ const transactionLengths: Record<string, number> = {
 };
 export function finish(player: Player) {
   requireRule(player.run.result === 'mining', 'The expedition already ended.');
+  requireRule(!player.run.quiz, 'Finish the hidden block before returning.');
   player.run.result = 'escaped';
   player.pending = player.pending.map((n, i) => n + player.run.bag[i]);
 }
@@ -34,7 +36,8 @@ export async function act(player: Player, session: string, cmd: Command, chain: 
   const now = Date.now();
   const extra: Partial<Result> = {};
   const run = player.run;
-  if (action === 'dig' || action === 'return' || action === 'start') {
+  const miningAction = action === 'dig' || action === 'answer' || action === 'draw';
+  if (miningAction || action === 'return' || action === 'start') {
     requireRule(
       cmd.id === run.id && cmd.seq === run.seq,
       'Your mine changed in another tab. Refreshing.',
@@ -45,6 +48,29 @@ export async function act(player: Player, session: string, cmd: Command, chain: 
   if (action === 'dig') {
     dig(run, cmd.dir!, now);
     player.best = Math.max(player.best, run.depth);
+  } else if (action === 'answer') {
+    const quiz = run.quiz;
+    requireRule(run.result === 'mining' && quiz?.phase === 'answer', 'No question is waiting.');
+    const text = cmd.answer;
+    requireRule(
+      typeof text === 'string' && text.trim() && text.length <= answerLimit,
+      'Enter a short answer first.',
+    );
+    if (correctAnswer(quiz.prompt, text)) {
+      quiz.phase = 'draw';
+    } else if (--quiz.remaining === 0) {
+      delete run.quiz;
+      extra.missed = true;
+    }
+    run.seq++;
+  } else if (action === 'draw') {
+    requireRule(run.result === 'mining' && run.quiz?.phase === 'draw', 'Answer correctly to draw.');
+    requireRule(count(run.bag) < capacity(run.gear), 'Backpack full.');
+    const mineral = drawMineral();
+    run.bag[mineral]++;
+    delete run.quiz;
+    run.seq++;
+    extra.drawn = mineral;
   } else if (action === 'return') {
     finish(player);
   } else if (action === 'challenge') {
@@ -109,7 +135,7 @@ export async function act(player: Player, session: string, cmd: Command, chain: 
     }
     Object.assign(extra, await chain.submit(session, player.wallet, action, args, player.voucher));
   }
-  if (action !== 'dig' && action !== 'challenge' && player.wallet) {
+  if (!miningAction && action !== 'challenge' && player.wallet) {
     try {
       if (player.voucher && (await chain.claimed(player.voucher.batch))) delete player.voucher;
       extra.economy = await chain.profile(player.wallet, page);
@@ -128,5 +154,5 @@ export async function act(player: Player, session: string, cmd: Command, chain: 
     wallet: player.wallet || '',
     ...chain.info,
     ...extra,
-  } as View;
+  };
 }

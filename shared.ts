@@ -98,7 +98,12 @@ export function recipe(id: number, level: number): number[][] {
 }
 export type Dir = 'left' | 'right' | 'down';
 export type Cell = number; // -2 cleared, -1 ordinary dirt, otherwise item id
+export const quizAttempts = 4;
+export const rareChance = 20;
+export const answerLimit = 80;
+export type Quiz = { prompt: string; remaining: number; phase: 'answer' | 'draw' };
 export type Mine = {
+  quiz?: Quiz;
   id: string;
   seq: number;
   x: number;
@@ -140,6 +145,8 @@ export type View = {
 export type Action =
   | 'state'
   | 'dig'
+  | 'answer'
+  | 'draw'
   | 'return'
   | 'start'
   | 'connect'
@@ -154,6 +161,7 @@ export type Action =
 export type Command = {
   action: Action;
   dir?: Dir;
+  answer?: string;
   seq?: number;
   id?: string;
   address?: string;
@@ -161,4 +169,9 @@ export type Command = {
   args?: number[];
   page?: number;
 };
-export type Result = View & { challenge?: string; tx?: { to: string; data: string; from: string } };
+export type Result = View & {
+  drawn?: number;
+  missed?: boolean;
+  challenge?: string;
+  tx?: { to: string; data: string; from: string };
+};

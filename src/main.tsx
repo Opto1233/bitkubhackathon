@@ -7,6 +7,7 @@ import '@fontsource/press-start-2p/400.css';
 import './style.css';
 import { request, sound } from './client';
 import { MineScene } from './Mine';
+import { HiddenBlock } from './HiddenBlock';
 import { Panels, tabs, short, Icon, Loot, type Panel } from './Panels';
 import { count, items, capacity, region, zones, type Dir, type Result, type Command } from '../shared';
 
@@ -53,10 +54,19 @@ function App() {
   }
   function update(data: Result, keep = false) {
     if (keep && current.current?.wallet === data.wallet) data.economy = current.current?.economy;
+    if (data.mine.quiz || data.drawn !== undefined) {
+      stop();
+      queuedReturn.current = false;
+      setPanel('Mine');
+    }
     current.current = data;
     setView(data);
   }
+  function inQuiz() {
+    return !!current.current?.mine.quiz || current.current?.drawn !== undefined;
+  }
   function move(dir: Dir | null) {
+    if (inQuiz()) return;
     if (dir) {
       last.current = dir;
       if (!held.current) queue.current = true;
@@ -75,6 +85,8 @@ function App() {
       return;
     }
     locked.current = true;
+    const quizAction = cmd.action === 'answer' || cmd.action === 'draw';
+    if (quizAction) setMessage('');
     if (!digging) setBusy(true);
     const before = current.current;
     try {
@@ -86,7 +98,10 @@ function App() {
         setPage(cmd.page);
         pageRef.current = cmd.page;
       }
-      update(data, digging);
+      update(data, digging || quizAction);
+      if (digging && data.mine.quiz) setMessage('');
+      if (data.missed) alert('Out of tries. No mineral this time.');
+      if (!muted && data.drawn !== undefined) sound(data.drawn >= 3 ? 1190 : 870, 0.28);
       if (digging) {
         nextDig.current = performance.now() + data.mine.delay;
         if (data.mine.depth === 3 && before?.mine.depth === 2 && (before?.best ?? 0) < 3)
@@ -123,12 +138,12 @@ function App() {
       setBusy(false);
       if (queuedReturn.current) {
         queuedReturn.current = false;
-        if (current.current?.mine.result === 'mining') void act({ action: 'return' });
+        if (!inQuiz() && current.current?.mine.result === 'mining') void act({ action: 'return' });
       }
     }
   }
   function open(tab: Panel) {
-    if (busy) return;
+    if (busy || inQuiz()) return;
     stop();
     setPanel(tab);
     if (tab !== 'Mine' && tab !== 'How to play' && current.current?.wallet)
@@ -139,6 +154,7 @@ function App() {
   }, []);
   useEffect(() => {
     function key(e: KeyboardEvent) {
+      if (inQuiz() || e.repeat) return;
       if (e.key === 'Escape') open('Mine');
       if (panel !== 'Mine') return;
       const map: Record<string, Dir> = {
@@ -165,6 +181,7 @@ function App() {
       const m = current.current?.mine;
       if (
         locked.current ||
+        inQuiz() ||
         panel !== 'Mine' ||
         m?.result !== 'mining' ||
         performance.now() < nextDig.current
@@ -207,6 +224,7 @@ function App() {
   const { mine: m, wallet, pending } = view;
   const active = m.result === 'mining',
     escaped = m.result === 'escaped';
+  const quizOpen = !!m.quiz || view.drawn !== undefined;
   const size = count(m.bag),
     max = capacity(m.gear);
   const local = view.network === 'Local EVM';
@@ -254,7 +272,12 @@ function App() {
         </div>
       </header>
       <div className="play" onPointerCancel={stop}>
-        <MineScene mine={m} enabled={active && panel === 'Mine' && !busy} onMove={move} onCancel={stop} />
+        <MineScene
+          mine={m}
+          enabled={active && !quizOpen && panel === 'Mine' && !busy}
+          onMove={move}
+          onCancel={stop}
+        />
         <div className="depth hud">
           <div className="depthValue">
             <span>▼</span> {m.depth} m
@@ -383,7 +406,17 @@ function App() {
           </article>
         </div>
       )}
-      {(message || busy) && (
+      {quizOpen && (
+        <HiddenBlock
+          quiz={m.quiz}
+          drawn={view.drawn}
+          error={message}
+          busy={busy}
+          act={act}
+          resume={() => update({ ...view, drawn: undefined })}
+        />
+      )}
+      {!quizOpen && (message || busy) && (
         <div className="toast" role="status">
           {busy ? 'Working…' : message}
         </div>

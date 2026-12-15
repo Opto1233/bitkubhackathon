@@ -8,6 +8,14 @@ Use Node 22.13+ and npm. Run `npm ci` and `npm run dev`, then open [the game](ht
 
 The local server runs PostgreSQL through PGlite and deploys the Solidity contract on a private Ganache simulator. The demo account belongs to the browser session. Saves and simulated accounts live in the ignored `.data` directory. Use a regular window and a private window to play as two miners.
 
+### Hidden blocks
+
+Below 6 m, one of the next three fresh dirt blocks hides a general knowledge question. More appear after another 5–9 fresh dirt blocks. You need space in your backpack. Mining pauses until you answer correctly or use all four tries.
+
+A small neural classifier runs on the game server. It learns the short answers and alternative names in `server/quiz.ts` without an external API key. It can recognize some typos, but may miss other wording. Attempts and unclaimed draws survive a refresh.
+
+A correct answer earns one draw. There is an 80% chance of stone, copper or iron and a 20% chance of crystal, obsidian or starcore. The mineral goes in your backpack. Return to the surface to keep it. Four misses leave your haul unchanged.
+
 ### Play on a phone
 
 Keep `npm run dev` running in simulator mode. Run `npm run mobile` in a second terminal and open the printed network URL on a phone connected to the same Wi-Fi. The preview serves the built game and forwards game actions to the local simulator. Each browser has its own guest save. Press Ctrl+C in the second terminal to stop sharing.
