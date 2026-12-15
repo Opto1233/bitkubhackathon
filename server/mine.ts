@@ -62,6 +62,8 @@ function layer(run: Run, y: number) {
     if (y === 2 && x === 8) value = 0;
     if (y === 3 && x === 8) value = 1;
     if (y >= 4 && y <= 6 && x === 8) value = 0;
+    // Place the surveyed seam ahead of the miner. Never replace rarer deposits.
+    if (run.vein?.depth === y && Math.abs(x - run.vein.x) <= 1 && value < 2) value = 2;
     row.push(run.cleared.includes(y * width + x) ? -2 : value);
   }
   return row;
@@ -84,6 +86,8 @@ export function visible(run: Run): Mine {
     bag,
     gear,
     result,
+    vein: run.vein,
+    shield: run.shield,
     quiz: visibleQuiz(run.quiz),
     top,
     rows,

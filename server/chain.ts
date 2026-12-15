@@ -1,4 +1,5 @@
 import {
+  erc20Abi,
   createPublicClient,
   createWalletClient,
   encodeAbiParameters,
@@ -16,8 +17,9 @@ import {
 } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
 import artifact from './artifact.json' with { type: 'json' };
-import { type Economy, type View, type Action } from '../shared.js';
-import { requireRule } from './mine.js';
+import { readSlot } from '../survey.js';
+import { kubUsdt, type Economy, type View, type Action } from '../shared.js';
+import { requireRule, RuleError } from './mine.js';
 
 const abi = artifact.abi as Abi;
 export interface Voucher {
@@ -94,7 +96,10 @@ export function makeChain(local?: LocalChain) {
     requireRule(enabled && from, 'Connect first.');
     let args: unknown[] = values.map(BigInt);
     if (action === 'claim') {
-      requireRule(voucher && voucher.wallet === from, 'Use the account that reserved these rewards.');
+      requireRule(
+        voucher && voucher.wallet === from,
+        'Use the account that reserved these rewards.',
+      );
       const amounts = voucher.amounts.map(BigInt) as [
         bigint,
         bigint,
@@ -145,6 +150,23 @@ export function makeChain(local?: LocalChain) {
   return {
     info,
     profile,
+    readSlot,
+    async holdsUsdt(address: Address) {
+      requireRule(network === 'KUB Mainnet', 'USDT requires KUB Mainnet.');
+      try {
+        if ((await client.getChainId()) !== 96) throw Error();
+        return (
+          (await client.readContract({
+            address: kubUsdt,
+            abi: erc20Abi,
+            functionName: 'balanceOf',
+            args: [address],
+          })) > 0n
+        );
+      } catch {
+        throw new RuleError('USDT check unavailable. Try again or keep digging.');
+      }
+    },
     submit,
     claimed: async (batch: Hex) => Boolean(await read('claimed', [batch])),
     local,

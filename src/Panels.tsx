@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { icon } from './art';
 import {
+  solanaClock, kubUsdt, shieldMeters,
   items,
   colors,
   equipment,
@@ -163,6 +164,28 @@ export function Panels({ tab, view, act, open, page, flip, hash }: PanelProps) {
         )}
         {claim}
         {!wallet ? connect : economy && balance}
+        {mine.result === 'mining' && (
+          <section>
+            <h3>Solana · Iron survey</h3>
+            {mine.vein ? <>
+              <p>Iron vein at {mine.vein.depth} m · column {mine.vein.x + 1} from the left. Follow the iron marker.</p>
+              <p><a target="_blank" rel="noreferrer" href={'https://explorer.solana.com/address/' + solanaClock}>Solana Clock ↗</a> · {mine.vein.archived ? 'Archived slot' : 'Finalized slot'} {mine.vein.slot}</p>
+              <button onClick={() => open('Mine')}>Back to mine</button>
+            </> : <>
+              <p>Locate a vein once per run using Solana’s clock. An archived slot is used if the network is unavailable.</p>
+              <button onClick={() => act({action:'survey'})}>Scan with Solana</button>
+            </>}
+          </section>
+        )}
+        {mine.result === 'mining' && network === 'KUB Mainnet' && (
+          <section>
+            <h3>USDT · Heat shield</h3>
+            {mine.shield ? <p>Active · +{shieldMeters} m of heat protection this run.</p> : <>
+              <p>Hold any <a target="_blank" rel="noreferrer" href={'https://kubscan.com/address/' + kubUsdt}>USDT on KUB ↗</a> to gain {shieldMeters} m of heat protection this run. Balance check only. No spending or approval.</p>
+              {wallet ? <button onClick={() => act({action:'shield'})}>Check USDT balance</button> : <p>Link your wallet above to check eligibility.</p>}
+            </>}
+          </section>
+        )}
         {hash && (
           <p className="tx">
             {local ? (

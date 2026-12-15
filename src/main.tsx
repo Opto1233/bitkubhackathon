@@ -12,6 +12,8 @@ import { Panels, tabs, short, Icon, Loot, type Panel } from './Panels';
 import { count, items, capacity, region, zones, type Dir, type Result, type Command } from '../shared';
 
 const actions: Record<string, string> = {
+  survey: 'Solana vein located',
+  shield: 'Heat shield active',
   claim: 'Rewards claimed',
   connect: 'Connected',
   logout: 'Disconnected',
@@ -102,7 +104,7 @@ function App() {
         setPage(cmd.page);
         pageRef.current = cmd.page;
       }
-      update(data, digging || quizAction);
+      update(data, digging || quizAction || cmd.action === 'survey' || cmd.action === 'shield');
       if (digging && data.mine.quiz) setMessage('');
       if (!muted && data.drawn !== undefined) sound(data.drawn >= 3 ? 1190 : 870, 0.28);
       if (digging) {
@@ -231,7 +233,10 @@ function App() {
   const size = count(m.bag),
     max = capacity(m.gear);
   const local = view.network === 'Local EVM';
-  const scan = m.gear[3]
+  const target = m.vein;
+  const scan = target && target.depth >= m.depth && m.rows[target.depth - m.top]?.[target.x] === 2
+    ? { id: 2, below: target.depth - m.depth, x: target.x }
+    : m.gear[3]
     ? m.rows
         .slice(m.depth - m.top + 1)
         .flatMap((row, k) => row.map((id, x) => ({ id, x, below: k + 1 })))
@@ -301,7 +306,7 @@ function App() {
         {active && scan && (
           <div className="scan">
             <Icon name={'item' + scan.id} size={22} />
-            {items[scan.id]} · {scan.below} m ↓{' '}
+            {items[scan.id]} · {scan.below ? scan.below + ' m ↓' : 'Here'}{' '}
             {scan.x !== m.x && Math.abs(scan.x - m.x) + (scan.x > m.x ? ' →' : ' ←')}
           </div>
         )}

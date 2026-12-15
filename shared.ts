@@ -105,7 +105,13 @@ export const quizLevels = ['Easy', 'Medium', 'Hard', 'Expert', 'Master'] as cons
 export type Quiz = { prompt: string; remaining: number } & (
   { phase: 'answer'; hint?: string; extraHint?: string } | { phase: 'draw' } | { phase: 'review'; solution: string }
 );
+export const solanaClock = 'SysvarC1ock11111111111111111111111111111111';
+// Builder Hub kits/defi-master.md §12, Bridged Tether USD on KUB (6 decimals).
+export const kubUsdt = '0x21CdC3706B8C7B1836Df0E533Dd884069521350B';
+export const shieldMeters = 5;
 export type Mine = {
+  vein?: { archived?: boolean; slot: number; depth: number; x: number };
+  shield?: boolean;
   quiz?: Quiz;
   id: string;
   seq: number;
@@ -147,6 +153,8 @@ export type View = {
 };
 export type Action =
   | 'state'
+  | 'survey'
+  | 'shield'
   | 'dig'
   | 'answer'
   | 'draw'
