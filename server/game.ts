@@ -37,7 +37,11 @@ export async function act(player: Player, session: string, cmd: Command, chain: 
   const extra: Partial<Result> = {};
   const run = player.run;
   const miningAction =
-    action === 'dig' || action === 'answer' || action === 'draw' || action === 'dismissReview';
+    action === 'dig' ||
+    action === 'answer' ||
+    action === 'skipQuiz' ||
+    action === 'draw' ||
+    action === 'dismissReview';
   if (miningAction || action === 'return' || action === 'start') {
     requireRule(
       cmd.id === run.id && cmd.seq === run.seq,
@@ -63,8 +67,12 @@ export async function act(player: Player, session: string, cmd: Command, chain: 
       run.quiz = { ...quiz, phase: 'review', solution: solution(quiz.prompt) };
     }
     run.seq++;
-  } else if (action === 'dismissReview') {
-    requireRule(run.result === 'mining' && run.quiz?.phase === 'review', 'No answer to review.');
+  } else if (action === 'skipQuiz' || action === 'dismissReview') {
+    const skip = action === 'skipQuiz';
+    requireRule(
+      run.result === 'mining' && run.quiz?.phase === (skip ? 'answer' : 'review'),
+      skip ? 'No question to skip.' : 'No answer to review.',
+    );
     delete run.quiz;
     run.seq++;
   } else if (action === 'draw') {

@@ -86,7 +86,10 @@ function App() {
     }
     locked.current = true;
     const quizAction =
-      cmd.action === 'answer' || cmd.action === 'draw' || cmd.action === 'dismissReview';
+      cmd.action === 'answer' ||
+      cmd.action === 'skipQuiz' ||
+      cmd.action === 'draw' ||
+      cmd.action === 'dismissReview';
     if (quizAction) setMessage('');
     if (!digging) setBusy(true);
     const before = current.current;

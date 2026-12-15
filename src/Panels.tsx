@@ -108,7 +108,7 @@ export function Panels({ tab, view, act, open, page, flip, hash }: PanelProps) {
           <h3>Hidden blocks</h3>
           <p>
             Some dirt hides a quiz. Questions get harder in deeper zones. Try a short answer. A small
-            typo is fine. Your first miss unlocks a hint. Get it right in four tries to draw a mineral.
+            typo is fine. Hints get easier after each miss. Get it right in four tries to draw a mineral.
             After four misses, you’ll see the answer and can keep mining.
           </p>
         </section>

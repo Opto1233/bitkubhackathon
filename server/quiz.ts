@@ -14,7 +14,35 @@ export function solution(prompt: string) {
 
 export function visibleQuiz(quiz?: Quiz): Quiz | undefined {
   if (quiz?.phase !== 'answer' || quiz.remaining === quizAttempts) return quiz;
-  return { ...quiz, hint: hints.get(quiz.prompt) };
+  const hint = hints.get(quiz.prompt);
+  if (quiz.remaining === quizAttempts - 1) return { ...quiz, hint };
+  return { ...quiz, hint, extraHint: strongerHint(solution(quiz.prompt), quiz.remaining === 1) };
+}
+
+// Derive the current clue from the saved attempt count. Future clues stay on the server.
+function strongerHint(answer: string, finalTry: boolean) {
+  const number = answer.replaceAll(',', '').match(/^(\d+)(?: years|°)?$/);
+  if (number) {
+    const value = Number(number[1]);
+    const start = Math.floor(value / 5) * 5;
+    return finalTry ? `One less than ${value + 1}.` : `Try a number from ${start} to ${start + 4}.`;
+  }
+
+  // Keep spaces, punctuation and accents so names stay readable.
+  const letters = answer.match(/\p{L}/gu)!;
+  const gap = Math.min(letters.length - 1, Math.ceil(letters.length / 2));
+  let index = 0;
+  const pattern = answer.replace(/\p{L}/gu, (letter) => {
+    const position = index++;
+    return position < gap || (finalTry && position !== gap) ? letter : '_';
+  });
+  if (!finalTry) return pattern;
+
+  // Even a two-letter answer gets a new clue on the last try.
+  const missing = letters[gap].toUpperCase();
+  const options = 'AEIOU'.includes(missing) ? 'AEIOU' : 'STNRL';
+  const alternative = options[(options.indexOf(missing) + 1) % options.length];
+  return `${pattern} · Fill in ${[missing, alternative].sort().join(' or ')}`;
 }
 
 function normalize(text: string) {

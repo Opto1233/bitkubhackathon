@@ -96,6 +96,16 @@ export function HiddenBlock({ quiz, depth, drawn, busy, error, act, resume }: Pr
                 {quiz.remaining} {quiz.remaining === 1 ? 'try' : 'tries'} left
               </div>
             </div>
+            <button
+              type="button"
+              className="quiz-skip"
+              aria-label="Skip question"
+              title="Skip question without a mineral"
+              disabled={busy}
+              onClick={() => act({ action: 'skipQuiz' })}
+            >
+              ×
+            </button>
           </div>
           <div className="quiz-level">
             {quizLevels[region(depth)]} · {depth} m
@@ -117,7 +127,10 @@ export function HiddenBlock({ quiz, depth, drawn, busy, error, act, resume }: Pr
           />
           <p className={retries ? 'retry' : ''} role="status">
             {quiz.hint ? (
-              <>Not quite. <strong>Hint</strong> {quiz.hint}</>
+              <>
+                <strong>Hint {quizAttempts - quiz.remaining}/{quizAttempts - 1}</strong> {quiz.hint}
+                {quiz.extraHint && <span className="quiz-clue">{quiz.extraHint}</span>}
+              </>
             ) : retries ? 'Incorrect. Try another answer.' : 'Answer correctly to draw one mineral.'}
           </p>
           <button className="gold" disabled={busy || !answer.trim()}>

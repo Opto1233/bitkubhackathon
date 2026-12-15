@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { makeChain } from '../server/chain';
 import { act, finish, newPlayer, type Player } from '../server/game';
 import { dig, visible } from '../server/mine';
-import { correctAnswer, questions, newQuiz } from '../server/quiz';
+import { correctAnswer, questions, newQuiz, visibleQuiz } from '../server/quiz';
 import { count, capacity, type Command } from '../shared';
 import { hints, originalPools, questionPools, topics } from '../server/questions';
 
@@ -76,6 +76,34 @@ test('every question has a hint that is not an accepted answer', () => {
     assert.ok(hint?.trim(), prompt);
     assert.ok(!correctAnswer(prompt, hint), prompt);
     for (const answer of answers) assert.ok(correctAnswer(prompt, answer), prompt + ' / ' + answer);
+  }
+});
+
+test('each retry strengthens the clue without exposing the solution or a future hint', () => {
+  for (const [prompt, answer] of questions) {
+    const clues = [3, 2, 1].map((remaining) => {
+      const quiz = visibleQuiz({ prompt, remaining, phase: 'answer' });
+      assert.ok(quiz?.phase === 'answer');
+      assert.equal(quiz.hint, hints.get(prompt));
+      assert.ok(!('solution' in quiz));
+      return quiz.extraHint;
+    });
+    assert.equal(clues[0], undefined);
+    const [, second, last] = clues;
+    assert.ok(second && last && second !== last, prompt);
+    if (/^\d/.test(answer)) {
+      const n = parseInt(answer.replaceAll(',', ''));
+      const [low, high] = second.match(/\d+/g)!.map(Number);
+      assert.ok(low <= n && n <= high);
+      assert.equal(last, `One less than ${n + 1}.`);
+    } else {
+      assert.ok(second.includes('_') && last.includes('_'));
+      const [pattern, choices] = last.split(' · Fill in ');
+      const missing = answer[pattern.indexOf('_')];
+      assert.equal(pattern.replace('_', missing), answer);
+      assert.ok(choices.split(' or ').includes(missing.toUpperCase()));
+      assert.ok(pattern.startsWith(second.split('_')[0]));
+    }
   }
 });
 
@@ -153,6 +181,28 @@ test('hidden dirt looks ordinary, pauses the run, and never exposes the answer o
   assert.equal(quiz.remaining, 4);
 });
 
+test('skipping a fresh or retried question resumes mining without changing loot', async () => {
+  for (const retry of [false, true]) {
+    const player = atDirt();
+    dig(player.run, 'down', 1000);
+    if (retry) await send(player, { action: 'answer', answer: 'unknown' });
+    const { seq, depth, bag, previousPrompt } = player.run;
+    const loot = [...bag];
+    const { mine } = await send(player, { action: 'skipQuiz' });
+    assert.equal(mine.quiz, undefined);
+    assert.equal(mine.seq, seq + 1);
+    assert.equal(mine.depth, depth);
+    assert.deepEqual(mine.bag, loot);
+    assert.equal(player.run.previousPrompt, previousPrompt);
+    await assert.rejects(send(player, { action: 'skipQuiz', seq }), /another tab/);
+    await assert.rejects(send(player, { action: 'draw' }), /Answer correctly/);
+    const restored = JSON.parse(JSON.stringify(player));
+    assert.equal((await send(restored, { action: 'state' })).mine.quiz, undefined);
+    dig(restored.run, 'down', 3000);
+    assert.equal(restored.run.depth, depth + 1);
+  }
+});
+
 test('the fourth try can win, refresh preserves a draw, and replaying it cannot add more loot', async () => {
   let player = atDirt();
   player.run.gear[4] = 1;
@@ -164,7 +214,10 @@ test('the fourth try can win, refresh preserves a draw, and replaying it cannot 
   for (let remaining = 3; remaining > 0; remaining--) {
     const seq = player.run.seq;
     const { mine } = await send(player, { action: 'answer', answer: 'unknown' });
-    assert.deepEqual(mine.quiz, { prompt, remaining, phase: 'answer', hint: hints.get(prompt) });
+    assert.ok(mine.quiz?.phase === 'answer');
+    assert.equal(mine.quiz.remaining, remaining);
+    assert.equal(mine.quiz.hint, hints.get(prompt));
+    assert.equal(Boolean(mine.quiz.extraHint), remaining < 3);
     await assert.rejects(send(player, { action: 'answer', answer, seq }), /another tab/);
     player = JSON.parse(JSON.stringify(player));
     assert.deepEqual(visible(player.run).quiz, mine.quiz);
@@ -173,6 +226,7 @@ test('the fourth try can win, refresh preserves a draw, and replaying it cannot 
   await send(player, { action: 'answer', answer: 'The answer is ' + answer + '!' });
   player = JSON.parse(JSON.stringify(player));
   assert.equal(player.run.quiz?.phase, 'draw');
+  await assert.rejects(send(player, { action: 'skipQuiz' }), /No question to skip/);
   assert.ok(!('hint' in visible(player.run).quiz!));
   assert.equal(count(player.run.bag), max - 1);
   assert.throws(() => finish(player), /hidden block/);
