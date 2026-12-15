@@ -85,7 +85,8 @@ function App() {
       return;
     }
     locked.current = true;
-    const quizAction = cmd.action === 'answer' || cmd.action === 'draw';
+    const quizAction =
+      cmd.action === 'answer' || cmd.action === 'draw' || cmd.action === 'dismissReview';
     if (quizAction) setMessage('');
     if (!digging) setBusy(true);
     const before = current.current;
@@ -100,7 +101,6 @@ function App() {
       }
       update(data, digging || quizAction);
       if (digging && data.mine.quiz) setMessage('');
-      if (data.missed) alert('Out of tries. No mineral this time.');
       if (!muted && data.drawn !== undefined) sound(data.drawn >= 3 ? 1190 : 870, 0.28);
       if (digging) {
         nextDig.current = performance.now() + data.mine.delay;
@@ -409,6 +409,7 @@ function App() {
       {quizOpen && (
         <HiddenBlock
           quiz={m.quiz}
+          depth={m.depth}
           drawn={view.drawn}
           error={message}
           busy={busy}

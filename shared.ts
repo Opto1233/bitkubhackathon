@@ -101,7 +101,10 @@ export type Cell = number; // -2 cleared, -1 ordinary dirt, otherwise item id
 export const quizAttempts = 4;
 export const rareChance = 20;
 export const answerLimit = 80;
-export type Quiz = { prompt: string; remaining: number; phase: 'answer' | 'draw' };
+export const quizLevels = ['Easy', 'Medium', 'Hard', 'Expert', 'Master'] as const;
+export type Quiz = { prompt: string; remaining: number } & (
+  { phase: 'answer' | 'draw' } | { phase: 'review'; solution: string }
+);
 export type Mine = {
   quiz?: Quiz;
   id: string;
@@ -147,6 +150,7 @@ export type Action =
   | 'dig'
   | 'answer'
   | 'draw'
+  | 'dismissReview'
   | 'return'
   | 'start'
   | 'connect'
@@ -171,7 +175,6 @@ export type Command = {
 };
 export type Result = View & {
   drawn?: number;
-  missed?: boolean;
   challenge?: string;
   tx?: { to: string; data: string; from: string };
 };

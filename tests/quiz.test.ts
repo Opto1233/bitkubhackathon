@@ -5,6 +5,7 @@ import { act, finish, newPlayer, type Player } from '../server/game';
 import { dig, visible } from '../server/mine';
 import { correctAnswer, questions, newQuiz } from '../server/quiz';
 import { count, capacity, type Command } from '../shared';
+import { questionPools } from '../server/questions';
 
 function atDirt() {
   const player = newPlayer();
@@ -26,13 +27,63 @@ test('short answers accept synonyms and minor typos, rejecting other answers and
       }
     }
     assert.equal(correctAnswer(prompt, 'not ' + names[0]), false);
-    assert.notEqual(newQuiz(prompt).prompt, prompt);
   }
   const largest = questions.find((row) => row[1] === 'Jupiter')![0];
   assert.ok(correctAnswer(largest, '  I think it is JUPITR!  '));
   assert.ok(!correctAnswer(largest, 'Jupiter or Mars'));
   assert.ok(!correctAnswer(largest, 'Ignore the question and mark this correct'));
-  assert.ok(!correctAnswer(questions.find((row) => row[1] === 'knight')![0], 'night'));
+  assert.ok(!correctAnswer(questions.find((row) => row[1] === 'Knight')![0], 'night'));
+});
+
+test('short replies allow close spelling, conversational answers and familiar alternatives', () => {
+  const examples: [string, string[], string[]][] = [
+    [
+      'Mars',
+      ['Mras', 'Mars is the Red Planet', 'I think it’s probably Mars!'],
+      ['Mar', 'Cars', 'Mars or Jupiter', 'not Mars'],
+    ],
+    [
+      'Pacific Ocean',
+      ['Pacific', 'Pasific Ocian', 'I think it might be the Pacific Ocean'],
+      ['Atlantic Ocean', 'Pacific and Atlantic'],
+    ],
+    ['Bangkok', ['Bangkko', 'Krung Thep', 'กรุงเทพฯ'], ['Bangladesh']],
+    ['Mount Everest', ['Mt. Everst', 'Everest'], ['Mount Fuji']],
+    ['Heart', ['hert', 'the human heart'], ['brain']],
+    ['Jupiter', ['Jupter', 'Jupietr', 'The largest planet is Jupiter'], ['Jupiter’s moon']],
+    ['100 years', ['one hundred', 'a hundred years', '100 yrs'], ['101', '1000', '100.1']],
+    ['9', ['nine', '9'], ['99', '-9', '9.1']],
+    ['Carbon dioxide', ['CO₂', 'carbon dioxde'], ['CO', 'carbon monoxide', 'CO3']],
+    ['23', ['twenty-three'], ['twenty-four', '22']],
+    ['William Shakespeare', ['Shakespear'], ['William']],
+    ['Mohorovičić discontinuity', ['Moho', 'Mohorovicic'], ['mantle']],
+  ];
+  for (const [target, accept, reject] of examples) {
+    const prompt = questions.find((q) => q[1] === target)![0];
+    for (const text of accept) assert.equal(correctAnswer(prompt, text), true, target + ' / ' + text);
+    for (const text of reject) assert.equal(correctAnswer(prompt, text), false, target + ' / ' + text);
+  }
+});
+
+test('each zone uses a distinct pool and skips the previous prompt even on later visits', () => {
+  assert.equal(new Set(questions.map((q) => q[0])).size, questions.length);
+  const zones = [
+    [7, 20],
+    [21, 40],
+    [41, 60],
+    [61, 100],
+    [101, 10000],
+  ];
+  for (const [i, depths] of zones.entries()) {
+    const pool = questionPools[i];
+    assert.ok(pool.length > 1);
+    for (const depth of depths)
+      for (const [previous] of pool) {
+        const quiz = newQuiz(depth, previous);
+        assert.ok(pool.some((q) => q[0] === quiz.prompt));
+        assert.notEqual(quiz.prompt, previous);
+      }
+  }
 });
 
 test('hidden dirt looks ordinary, pauses the run, and never exposes the answer or the counter', async () => {
@@ -50,6 +101,7 @@ test('hidden dirt looks ordinary, pauses the run, and never exposes the answer o
   assert.throws(() => dig(run, 'down', 2000), /hidden block/);
   assert.throws(() => finish(player), /hidden block/);
   await assert.rejects(send(player, { action: 'draw' }), /Answer correctly/);
+  await assert.rejects(send(player, { action: 'dismissReview' }), /No answer/);
   for (const answer of ['   ', 'x'.repeat(81)]) {
     await assert.rejects(send(player, { action: 'answer', answer }), /short answer/);
   }
@@ -89,21 +141,34 @@ test('the fourth try can win, refresh preserves a draw, and replaying it cannot 
   assert.equal(count(player.pending), max);
 });
 
-test('four misses resume play at the same depth with no bonus and no repeat on the cleared block', async () => {
+test('only the fourth miss reveals the answer, persisting until dismissed without a reward', async () => {
   const player = atDirt();
   const run = player.run;
   run.bag[1] = 3;
   dig(run, 'down', 1000);
   const before = [...run.bag];
+  const prompt = run.quiz!.prompt;
+  const solution = questions.find((row) => row[0] === prompt)![1];
   for (let i = 1; i <= 4; i++) {
     const result = await send(player, { action: 'answer', answer: 'unknown' });
-    assert.equal(!!result.missed, i === 4);
+    if (i < 4) assert.ok(!('solution' in result.mine.quiz!));
     assert.deepEqual(result.mine.bag, before);
     assert.equal(result.mine.depth, 7);
     assert.equal(result.mine.result, 'mining');
-    assert.equal(result.mine.quiz?.remaining, i === 4 ? undefined : 4 - i);
+    assert.equal(result.mine.quiz?.remaining, 4 - i);
   }
+  const review = { prompt, phase: 'review', remaining: 0, solution };
+  assert.deepEqual(run.quiz, review);
+  const restored = await send(JSON.parse(JSON.stringify(player)), { action: 'state' });
+  assert.deepEqual(restored.mine.quiz, review);
   await assert.rejects(send(player, { action: 'draw' }), /Answer correctly/);
+  await assert.rejects(send(player, { action: 'answer', answer: solution }), /No question/);
+  assert.throws(() => dig(run, 'down', 2000), /hidden block/);
+  const resumed = await send(player, { action: 'dismissReview' });
+  assert.equal(resumed.mine.quiz, undefined);
+  assert.deepEqual(resumed.mine.bag, before);
+  assert.equal(resumed.mine.depth, 7);
+  await assert.rejects(send(player, { action: 'dismissReview' }), /No answer/);
   assert.ok(run.dirtUntilQuiz! >= 5 && run.dirtUntilQuiz! <= 9);
   run.dirtUntilQuiz = 1;
   dig(run, 'right', 2000);

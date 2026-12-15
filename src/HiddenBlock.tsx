@@ -4,6 +4,8 @@ import {
   colors,
   items,
   quizAttempts,
+  quizLevels,
+  region,
   rareChance,
   type Command,
   type Quiz,
@@ -13,6 +15,7 @@ import './quiz.css';
 
 type Props = {
   quiz?: Quiz;
+  depth: number;
   drawn?: number;
   busy: boolean;
   error: string;
@@ -20,13 +23,19 @@ type Props = {
   resume: () => void;
 };
 
-export function HiddenBlock({ quiz, drawn, busy, error, act, resume }: Props) {
+export function HiddenBlock({ quiz, depth, drawn, busy, error, act, resume }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const primary = useRef<HTMLButtonElement>(null);
   const [answer, setAnswer] = useState('');
   const asking = quiz?.phase === 'answer';
   const retries = quiz && quiz.remaining < quizAttempts;
+  const review = quiz?.phase === 'review';
+  function continueMining() {
+    if (busy) return;
+    if (review) act({ action: 'dismissReview' });
+    else if (drawn !== undefined) resume();
+  }
 
   useEffect(() => {
     const element = dialog.current!;
@@ -38,7 +47,7 @@ export function HiddenBlock({ quiz, drawn, busy, error, act, resume }: Props) {
     setAnswer('');
     if (asking) input.current?.focus();
     else primary.current?.focus();
-  }, [quiz?.remaining, asking, drawn]);
+  }, [quiz?.remaining, asking, drawn, review]);
 
   return (
     <dialog
@@ -51,10 +60,23 @@ export function HiddenBlock({ quiz, drawn, busy, error, act, resume }: Props) {
       }}
       onCancel={(event) => {
         event.preventDefault();
-        if (drawn !== undefined) resume();
+        continueMining();
       }}
     >
-      {asking && quiz ? (
+      {review ? (
+        <div className="quiz-review" role="status">
+          <h2 id="quiz-title">Out of tries</h2>
+          <p className="question">{quiz.prompt}</p>
+          <div className="quiz-solution">
+            <span>Correct answer</span>
+            <strong>{quiz.solution}</strong>
+          </div>
+          <p>No mineral this time. Your backpack is unchanged.</p>
+          <button className="gold" ref={primary} disabled={busy} onClick={continueMining}>
+            Keep mining
+          </button>
+        </div>
+      ) : asking && quiz ? (
         <form
           onSubmit={(event) => {
             event.preventDefault();
@@ -74,6 +96,9 @@ export function HiddenBlock({ quiz, drawn, busy, error, act, resume }: Props) {
                 {quiz.remaining} {quiz.remaining === 1 ? 'try' : 'tries'} left
               </div>
             </div>
+          </div>
+          <div className="quiz-level">
+            {quizLevels[region(depth)]} · {depth} m
           </div>
           <p className="question">{quiz.prompt}</p>
           <input

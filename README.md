@@ -12,7 +12,9 @@ The local server runs PostgreSQL through PGlite and deploys the Solidity contrac
 
 Below 6 m, one of the next three fresh dirt blocks hides a general knowledge question. More appear after another 5–9 fresh dirt blocks. You need space in your backpack. Mining pauses until you answer correctly or use all four tries.
 
-A small neural classifier runs on the game server. It learns the short answers and alternative names in `server/quiz.ts` without an external API key. It can recognize some typos, but may miss other wording. Attempts and unclaimed draws survive a refresh.
+The five mine zones have 14 questions each. Difficulty increases at 21, 41, 61 and 101 m. A neural classifier runs on the game server without an external API key. It uses the answers and aliases in `server/questions.ts` and accepts common phrasing, spelling mistakes and swapped letters. Keep answers short. Numbers and chemical formulas need to match a known answer.
+
+After four misses, the game shows the correct answer until you choose **Keep mining**. Attempts, earned draws and answer reviews survive a refresh.
 
 A correct answer earns one draw. There is an 80% chance of stone, copper or iron and a 20% chance of crystal, obsidian or starcore. The mineral goes in your backpack. Return to the surface to keep it. Four misses leave your haul unchanged.
 

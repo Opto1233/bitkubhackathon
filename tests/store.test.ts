@@ -23,7 +23,7 @@ test('Postgres persists and serializes a mining session, even after a rejected m
   assert.equal(restored.depth, 1);
   assert.equal(restored.bag[1], 1);
 
-  const quiz = newQuiz();
+  const quiz = newQuiz(7);
   await persist('guest', (player) => {
     player.run.quiz = quiz;
     return act(player, 'guest', { action: 'state' }, chain);

@@ -103,8 +103,9 @@ export function Panels({ tab, view, act, open, page, flip, hash }: PanelProps) {
         <section>
           <h3>Hidden blocks</h3>
           <p>
-            Some dirt hides a quiz. You have four tries to answer. Get it right to draw a common or rare
-            mineral. The mine pauses while you answer.
+            Some dirt hides a quiz. Questions get harder in deeper zones. Try a short answer. A small
+            typo is fine. Get it right in four tries to draw a mineral. After four misses, you’ll see the
+            answer and can keep mining.
           </p>
         </section>
         <div className="loot">

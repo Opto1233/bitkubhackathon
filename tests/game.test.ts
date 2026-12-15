@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { newPlayer, act, finish } from '../server/game';
-import { visible, dig, expedition } from '../server/mine';
+import { visible, dig, expedition, heatLimit } from '../server/mine';
 import { makeChain } from '../server/chain';
 import { count, emptyBag } from '../shared';
 
@@ -25,6 +25,22 @@ test('only public terrain reaches the browser and reloading preserves the run', 
   await act(player, 'one', { action: 'return', id: state.mine.id, seq: 1 }, chain);
   assert.throws(() => finish(player));
   assert.equal(count(player.pending), 1);
+});
+test('new expeditions protect the first 30 m and suits extend the hidden cutoff', () => {
+  // The largest possible roll produces the shallowest cutoff.
+  const earliest = heatLimit(0, 1 - 2 ** -49);
+  assert.equal(earliest, 31);
+  assert.equal(heatLimit(0, 0.5), 60);
+  assert.equal(heatLimit(1, 0.5), 81);
+  assert.ok(heatLimit(0, 0.1) > 60);
+
+  const run = expedition();
+  run.limit = earliest;
+  run.dirtUntilQuiz = 32;
+  for (let depth = 1; depth <= 30; depth++) dig(run, 'down', depth * 1000);
+  assert.equal(run.result, 'mining');
+  dig(run, 'down', 31000);
+  assert.equal(run.result, 'overheated');
 });
 test('death at the secret limit preserves earlier secured loot', async () => {
   const player = newPlayer();

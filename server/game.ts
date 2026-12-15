@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { verifyMessage, getAddress, isAddress, type Address, type Hex } from 'viem';
 import type { Command, Result } from '../shared.js';
 import { count, capacity, answerLimit, emptyBag } from '../shared.js';
-import { correctAnswer, drawMineral } from './quiz.js';
+import { correctAnswer, drawMineral, solution } from './quiz.js';
 import { dig, expedition, visible, requireRule, type Run } from './mine.js';
 import { makeChain, type Voucher } from './chain.js';
 export type Player = {
@@ -36,7 +36,8 @@ export async function act(player: Player, session: string, cmd: Command, chain: 
   const now = Date.now();
   const extra: Partial<Result> = {};
   const run = player.run;
-  const miningAction = action === 'dig' || action === 'answer' || action === 'draw';
+  const miningAction =
+    action === 'dig' || action === 'answer' || action === 'draw' || action === 'dismissReview';
   if (miningAction || action === 'return' || action === 'start') {
     requireRule(
       cmd.id === run.id && cmd.seq === run.seq,
@@ -59,9 +60,12 @@ export async function act(player: Player, session: string, cmd: Command, chain: 
     if (correctAnswer(quiz.prompt, text)) {
       quiz.phase = 'draw';
     } else if (--quiz.remaining === 0) {
-      delete run.quiz;
-      extra.missed = true;
+      run.quiz = { ...quiz, phase: 'review', solution: solution(quiz.prompt) };
     }
+    run.seq++;
+  } else if (action === 'dismissReview') {
+    requireRule(run.result === 'mining' && run.quiz?.phase === 'review', 'No answer to review.');
+    delete run.quiz;
     run.seq++;
   } else if (action === 'draw') {
     requireRule(run.result === 'mining' && run.quiz?.phase === 'draw', 'Answer correctly to draw.');

@@ -15,9 +15,13 @@ export type Run = Omit<Mine, 'rows' | 'top' | 'delay'> & {
   dirtUntilQuiz?: number;
   previousPrompt?: string;
 };
+// With no suit, the first 30 m are safe and the median overheat depth is 60 m.
+export function heatLimit(suitLevel: number, roll: number) {
+  const depth = 30 + 36 * Math.sqrt(-Math.log(roll));
+  return Math.ceil(depth * (1 + 0.35 * suitLevel));
+}
 export function expedition(gear: number[] = [0, 0, 0, 0, 0]): Run {
-  const u = (randomBytes(6).readUIntBE(0, 6) + 0.5) / 2 ** 48;
-  const limit = Math.ceil((16 + 28 * Math.sqrt(-Math.log(u))) * (1 + 0.35 * gear[1]));
+  const roll = (randomBytes(6).readUIntBE(0, 6) + 0.5) / 2 ** 48;
   return {
     id: randomUUID(),
     secret: randomBytes(16).toString('hex'),
@@ -25,7 +29,7 @@ export function expedition(gear: number[] = [0, 0, 0, 0, 0]): Run {
     x: Math.floor(width / 2),
     depth: 0,
     gear,
-    limit,
+    limit: heatLimit(gear[1], roll),
     cleared: [],
     bag: emptyBag(),
     last: 0,
@@ -114,7 +118,7 @@ export function dig(run: Run, dir: Dir, now: number) {
     if (item === -1 && depth > 6 && count(run.bag) < capacity(run.gear)) {
       run.dirtUntilQuiz ??= randomInt(1, 4);
       if (--run.dirtUntilQuiz === 0) {
-        run.quiz = newQuiz(run.previousPrompt);
+        run.quiz = newQuiz(depth, run.previousPrompt);
         run.previousPrompt = run.quiz.prompt;
         run.dirtUntilQuiz = randomInt(5, 10);
       }
