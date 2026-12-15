@@ -3,10 +3,14 @@
   "name": "bitkubhackathon",
   "main": "./worker.ts",
   "compatibility_date": "2026-06-01",
-  "compatibility_flags": ["nodejs_compat"],
+  "compatibility_flags": [
+    "nodejs_compat"
+  ],
   "assets": {
     "directory": "./dist",
-    "run_worker_first": ["/api/*"]
+    "run_worker_first": [
+      "/api/*"
+    ]
   },
   "d1_databases": [
     {
@@ -14,5 +18,9 @@
       "database_name": "bitkubhackathon-dig-deep",
       "database_id": "161ba76a-a65e-4d2d-b0ab-7fa043b1d40f"
     }
-  ]
+  ],
+  "vars": {
+    "KUB_CHAIN_ID": "96",
+    "KUB_CONTRACT": "0x1D120FE3B63B8Cb341aE36b46723cE0f0ca62303"
+  }
 }
