@@ -20,6 +20,15 @@ const actions: Record<string, string> = {
   createOffer: 'Offer posted',
   craft: 'Crafted successfully',
 };
+
+// Chrome can synthesize a tap on the Return button that replaces the hint mid-hold.
+function preventHintTap(button: HTMLButtonElement | null) {
+  if (!button) return;
+  const prevent = (event: TouchEvent) => event.preventDefault();
+  button.addEventListener('touchstart', prevent, { passive: false });
+  return () => button.removeEventListener('touchstart', prevent);
+}
+
 function App() {
   const [view, setView] = useState<Result>();
   const [panel, setPanel] = useState<Panel>('Mine');
@@ -170,11 +179,13 @@ function App() {
     window.addEventListener('keydown', key);
     window.addEventListener('keyup', key);
     window.addEventListener('blur', stop);
+    document.addEventListener('visibilitychange', stop);
     return () => {
       clearInterval(loop);
       window.removeEventListener('keydown', key);
       window.removeEventListener('keyup', key);
       window.removeEventListener('blur', stop);
+      document.removeEventListener('visibilitychange', stop);
     };
   }, [panel, muted, busy]);
 
@@ -242,8 +253,8 @@ function App() {
           </button>
         </div>
       </header>
-      <div className="play">
-        <MineScene mine={m} enabled={active && panel === 'Mine' && !busy} onMove={move} />
+      <div className="play" onPointerCancel={stop}>
+        <MineScene mine={m} enabled={active && panel === 'Mine' && !busy} onMove={move} onCancel={stop} />
         <div className="depth hud">
           <div className="depthValue">
             <span>▼</span> {m.depth} m
@@ -269,9 +280,25 @@ function App() {
           </div>
         )}
         {active && panel === 'Mine' && (
-          <div className="bottom">
+          <div
+            className="bottom"
+            onPointerDown={(event) => {
+              if (m.seq || !event.isPrimary || event.button !== 0) return;
+              // The hint disappears after the first swing. Keep the hold on its stable parent.
+              event.currentTarget.setPointerCapture(event.pointerId);
+              move('down');
+            }}
+            onLostPointerCapture={() => move(null)}
+            onContextMenu={(event) => event.preventDefault()}
+          >
             {!m.seq ? (
-              <button className="hint" onClick={() => act({ action: 'dig', dir: 'down' })}>
+              <button
+                ref={preventHintTap}
+                className="hint"
+                onClick={(event) => {
+                  if (event.detail === 0) void act({ action: 'dig', dir: 'down' });
+                }}
+              >
                 <Icon name="mine" size={24} />
                 Tap or hold a block to dig
               </button>

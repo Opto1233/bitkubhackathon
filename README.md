@@ -8,6 +8,10 @@ Use Node 22.13+ and npm. Run `npm ci` and `npm run dev`, then open [the game](ht
 
 The local server runs PostgreSQL through PGlite and deploys the Solidity contract on a private Ganache simulator. The demo account belongs to the browser session. Saves and simulated accounts live in the ignored `.data` directory. Use a regular window and a private window to play as two miners.
 
+### Play on a phone
+
+Keep `npm run dev` running in simulator mode. Run `npm run mobile` in a second terminal and open the printed network URL on a phone connected to the same Wi-Fi. The preview serves the built game and forwards game actions to the local simulator. Each browser has its own guest save. Press Ctrl+C in the second terminal to stop sharing.
+
 ## Two-player demo
 
 1. Mine straight down three blocks as the first player, return, then mine one block on a second expedition and return. Claim both hauls in Pack.

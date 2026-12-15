@@ -16,6 +16,7 @@
 }
 body {
   overscroll-behavior: none;
+  -webkit-text-size-adjust: 100%;
 }
 button,
 input,
@@ -80,7 +81,9 @@ main {
   position: relative;
   height: 100vh;
   height: 100dvh;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr) auto;
   overflow: hidden;
 }
@@ -142,17 +145,22 @@ header {
   min-height: 0;
   overflow: hidden;
   isolation: isolate;
+  -webkit-user-select: none;
   user-select: none;
 }
 .world {
   position: absolute;
   inset: 0;
-  touch-action: none;
   cursor: crosshair;
 }
 .world canvas {
   display: block;
+}
+.world,
+.world canvas,
+.hint {
   touch-action: none;
+  -webkit-touch-callout: none;
 }
 .hud,
 .hint,
@@ -178,7 +186,6 @@ header {
   font-size: 15px;
   font-weight: 700;
   letter-spacing: 0.3px;
-  pointer-events: none;
 }
 .depthValue {
   font: normal 19px/1.4 var(--pixel);
@@ -222,7 +229,8 @@ header {
   gap: 10px;
   pointer-events: none;
 }
-.bottom button {
+.bottom button,
+.recent {
   pointer-events: auto;
 }
 .hint,
@@ -297,10 +305,11 @@ nav i {
 .shade {
   background: #070b1cb8;
   position: absolute;
-  grid-row: 1/3;
+  grid-area: 1 / 1 / 3 / 2;
   inset: 0;
   z-index: 5;
   display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   place-items: center;
   padding: 16px;
 }
@@ -310,9 +319,11 @@ article {
   box-shadow:
     0 0 0 4px #0b0e1b,
     0 16px 40px #080b18a6;
-  max-height: min(100dvh - 130px, 770px);
+  max-height: min(100%, 770px);
   width: min(100%, 460px);
+  min-width: 0;
   overflow: auto;
+  overscroll-behavior: contain;
   border-radius: 13px;
   padding: 22px;
   scrollbar-color: #566585 transparent;
@@ -427,6 +438,7 @@ a {
 .play + nav + .toast {
   top: min(25dvh, 184px);
   bottom: auto;
+  pointer-events: auto;
 }
 .toast {
   position: fixed;
@@ -443,10 +455,56 @@ a {
   pointer-events: none;
 }
 .loading {
+  height: 100vh;
   height: 100dvh;
   justify-content: center;
   flex-direction: column;
   gap: 26px;
+}
+@media (max-width: 780px), (max-height: 550px) and (orientation: landscape), (pointer: coarse) {
+  .square,
+  .account {
+    height: 44px;
+  }
+  .square {
+    width: 44px;
+    flex-shrink: 0;
+  }
+  article button,
+  input,
+  select,
+  nav button,
+  .hint,
+  .return {
+    min-height: 44px;
+  }
+  .shade {
+    padding: 12px;
+  }
+  article {
+    padding: 16px;
+    scroll-padding-block: 62px 16px;
+  }
+  .title {
+    position: sticky;
+    top: -16px;
+    z-index: 1;
+    margin: -16px -16px 8px;
+    padding: 6px 16px;
+    background: var(--navy);
+    border-bottom: 1px solid var(--edge);
+  }
+  .title button {
+    margin: 0 0 0 auto;
+  }
+  .row > div,
+  .material {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .row button {
+    flex-shrink: 0;
+  }
 }
 @media (max-width: 780px) {
   header {
@@ -465,11 +523,8 @@ a {
   }
   .square {
     font-size: 14px;
-    width: 34px;
-    height: 34px;
   }
   .account {
-    height: 34px;
     font-size: 15px;
     gap: 5px;
     padding: 0 9px 0 5px;
@@ -528,14 +583,11 @@ a {
     font-size: 16px;
     padding: 12px 15px;
   }
-  article {
-    padding: 16px;
-  }
   .toast {
     bottom: 96px;
   }
 }
-@media (max-width: 390px) {
+@media (max-width: 450px) {
   h1 {
     font-size: 14px;
   }
@@ -558,10 +610,44 @@ a {
   .account img {
     display: none;
   }
+  .recent {
+    gap: 4px 8px;
+    padding: 4px 8px;
+  }
+  .recent img {
+    width: 21px;
+    height: 21px;
+  }
+  label {
+    grid-template-columns: 38px minmax(0, 1fr) 80px;
+    gap: 6px;
+  }
+  section {
+    padding: 10px;
+  }
+}
+@media (max-width: 369px) {
+  .brand img {
+    display: none;
+  }
+  h1 {
+    font-size: 12px;
+  }
+  .title {
+    gap: 8px;
+  }
+  h2 {
+    font-size: 16px;
+  }
+  .row button,
+  select,
+  input {
+    padding-inline: 5px;
+  }
 }
 @media (max-height: 550px) and (orientation: landscape) {
   header {
-    height: 46px;
+    height: 54px;
   }
   h1 {
     font-size: 15px;
@@ -571,13 +657,14 @@ a {
     height: 31px;
   }
   nav {
-    padding: 4px;
+    padding: 4px 4px max(4px, env(safe-area-inset-bottom));
     gap: 0;
   }
   nav button {
     font-size: 14px;
     min-width: 0;
-    padding: 2px 14px;
+    gap: 5px;
+    padding: 2px clamp(4px, 1.5vw, 14px);
     flex-direction: row;
   }
   nav button img {
@@ -599,15 +686,46 @@ a {
   .bottom {
     bottom: 6px;
     flex-direction: row;
+    padding-inline: 8px;
+  }
+  .recent {
+    gap: 4px;
+    padding: 4px 8px;
+    font-size: 14px;
+  }
+  .recent img {
+    width: 19px;
+    height: 19px;
   }
   .hint,
   .return {
+    flex-shrink: 0;
     font-size: 14px;
     padding: 7px 12px;
   }
-  .square,
-  .account {
-    height: 32px;
+  .shade {
+    padding: 8px;
+  }
+}
+@media (max-width: 460px) and (orientation: landscape) {
+  nav button img {
+    display: none;
+  }
+  nav button {
+    flex: 1;
+  }
+}
+/* A landscape keyboard can leave only a few rows of the form visible. */
+@media (max-height: 280px) {
+  .shade {
+    grid-row: 1 / -1;
+    padding-bottom: max(8px, env(safe-area-inset-bottom));
+  }
+  .title {
+    position: static;
+  }
+  article {
+    scroll-padding-block: 8px;
   }
 }
 
@@ -623,11 +741,29 @@ a {
   color: #ffdf83;
   border-radius: 6px;
   font-weight: 700;
-  pointer-events: none;
 }
 @media (max-width: 780px) {
   .scan {
     top: 82px;
     right: 12px;
+  }
+}
+/* Keep the first heat warning clear of the miner on short screens. */
+@media (max-height: 700px) {
+  .play + nav + .toast {
+    top: calc(env(safe-area-inset-top) + 142px);
+    padding: 6px 10px;
+    font-size: 14px;
+    line-height: 1.2;
+  }
+}
+@media (max-height: 550px) and (orientation: landscape) {
+  .play + nav + .toast {
+    top: calc(env(safe-area-inset-top) + 60px);
+    max-width: calc(100% - 270px - env(safe-area-inset-left) - env(safe-area-inset-right));
+  }
+  .scan {
+    top: 68px;
+    right: 8px;
   }
 }

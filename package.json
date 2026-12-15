@@ -4,6 +4,8 @@
   "type": "module",
   "scripts": {
     "dev": "tsx dev.ts",
+    "premobile": "npm run build",
+    "mobile": "tsx mobile.ts",
     "build": "tsc --noEmit && vite build",
     "test": "tsx --test tests/*.test.ts",
     "contract": "node contracts/compile.mjs",

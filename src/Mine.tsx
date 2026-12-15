@@ -10,7 +10,12 @@ function bitmap(w: number, h: number, render: (ctx: CanvasRenderingContext2D) =>
   render(canvas.getContext('2d')!);
   return canvas;
 }
-type Controls = { mine: Mine; enabled: boolean; onMove: (dir: Dir | null) => void };
+type Controls = {
+  mine: Mine;
+  enabled: boolean;
+  onMove: (dir: Dir | null) => void;
+  onCancel: () => void;
+};
 export function MineScene(props: Controls) {
   const container = useRef<HTMLDivElement>(null);
   const state = useRef(props);
@@ -34,54 +39,75 @@ export function MineScene(props: Controls) {
       base = 0;
     let sky: HTMLCanvasElement;
     let screen: Phaser.Textures.CanvasTexture;
+    let resizeObserver: ResizeObserver | undefined;
     let prev = state.current.mine;
+    let pressed: Phaser.Input.Pointer | undefined;
+    let minerX = 0;
     let moved = -2000,
       face = 1,
-      pressed = false,
       fromX = prev.x,
       fromY = prev.depth;
     function aim(p: Phaser.Input.Pointer) {
-      const { mine, onMove, enabled } = state.current;
+      const { onMove, enabled } = state.current;
       if (!enabled) return;
-      const dx = (p.x * w) / root.clientWidth - (mine.x * 32 + 16 - offset);
-      const dy = (p.y * h) / root.clientHeight - (base + mine.depth * 32 - 12);
+      // Aim from the on-screen miner, even while the camera is following a swing.
+      const dx = (p.x * w) / root.clientWidth - minerX;
+      const dy = (p.y * h) / root.clientHeight - (horizon - 12);
       const dir =
         dy > 12 && dy > Math.abs(dx) * 0.6 ? 'down' : dx > 10 ? 'right' : dx < -10 ? 'left' : 'down';
       onMove(dir);
     }
     const stop = () => {
-      pressed = false;
+      if (!pressed) return;
+      pressed = undefined;
       state.current.onMove(null);
     };
+    // Rotation can interrupt a hold without sending a release to the original target.
+    const orientation = window.matchMedia('(orientation: portrait)');
+    const cancelHold = () => {
+      pressed = undefined;
+      state.current.onCancel();
+    };
+    orientation.addEventListener('change', cancelHold);
     function setup(this: Phaser.Scene) {
-      const size = () => {
-        const ratio = root.clientWidth / root.clientHeight;
+      const size = (pixelWidth: number, pixelHeight: number) => {
+        const ratio = pixelWidth / pixelHeight;
         w = Math.round(Math.max(224, Math.min(544, ratio * 398)));
-        h = Math.max(212, Math.round(w / ratio));
+        h = Math.max(154, Math.min(512, Math.round(w / ratio)));
         horizon = Math.round(h * 0.39);
         sky = bitmap(w, horizon + 1, (c) => backdrop(c, w, horizon));
-        screen?.setSize(w, h);
       };
-      size();
+      size(root.clientWidth || 1, root.clientHeight || 1);
       screen = this.textures.createCanvas('scene', w, h)!;
       const image = this.add
         .image(0, 0, 'scene')
         .setOrigin(0)
         .setDisplaySize(root.clientWidth, root.clientHeight);
-      this.scale.on('resize', () => {
-        size();
+      // The play area also changes when mobile browser bars or safe-area insets move.
+      resizeObserver = new ResizeObserver(() => {
+        const { clientWidth, clientHeight } = root;
+        if (!clientWidth || !clientHeight) return;
+        if (this.scale.width === clientWidth && this.scale.height === clientHeight) return;
+        this.scale.resize(clientWidth, clientHeight);
+        size(clientWidth, clientHeight);
+        screen.setSize(w, h);
         image.setSizeToFrame();
-        image.setDisplaySize(root.clientWidth, root.clientHeight);
+        image.setDisplaySize(clientWidth, clientHeight);
       });
+      resizeObserver.observe(root);
       this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
-        pressed = true;
+        if (!state.current.enabled || (!p.wasTouch && p.button !== 0)) return;
+        pressed = p;
         aim(p);
       });
       this.input.on('pointermove', (p: Phaser.Input.Pointer) => {
-        if (pressed && p.isDown) aim(p);
+        if (pressed === p && p.isDown) aim(p);
       });
-      this.input.on('pointerup', stop);
-      this.input.on('pointerupoutside', stop);
+      const release = (p: Phaser.Input.Pointer) => {
+        if (pressed === p) stop();
+      };
+      this.input.on('pointerup', release);
+      this.input.on('pointerupoutside', release);
       this.input.on('gameout', stop);
     }
     function frame(this: Phaser.Scene, time: number) {
@@ -163,6 +189,7 @@ export function MineScene(props: Controls) {
       c.fillStyle = shade;
       c.fillRect(0, 0, w, h);
       const mx = Math.round(target - offset);
+      minerX = mx;
       if (y > 1) {
         const light = c.createRadialGradient(mx, horizon, 9, mx, horizon, Math.min(165, 60 + y * 7));
         light.addColorStop(0, '#ffb64325');
@@ -209,12 +236,16 @@ export function MineScene(props: Controls) {
       pixelArt: true,
       banner: false,
       audio: { noAudio: true },
-      scale: { mode: Phaser.Scale.RESIZE },
+      scale: { mode: Phaser.Scale.NONE },
       scene: { create: setup, update: frame },
       fps: { target: 60 },
       input: { touch: { capture: true } },
     });
-    return () => game.destroy(true);
+    return () => {
+      orientation.removeEventListener('change', cancelHold);
+      resizeObserver?.disconnect();
+      game.destroy(true);
+    };
   }, []);
   return (
     <div
